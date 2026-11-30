@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
+  deleteInvitationDesign,
+  fetchInvitationDesigns,
+  saveInvitationDesign,
+} from "./designApi.js";
+import {
   Sparkles,
   Check,
   X,
@@ -2558,6 +2563,7 @@ const AddDesignModal = ({
   const [videoSrc, setVideoSrc] = useState("");
   const [description, setDescription] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2572,6 +2578,7 @@ const AddDesignModal = ({
     setVideoSrc("");
     setDescription("");
     setErrorMsg("");
+    setIsSaving(false);
   }, [isOpen, targetSlot, emptySlots]);
 
   useEffect(() => {
@@ -2585,7 +2592,7 @@ const AddDesignModal = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanTitle = title.trim();
     if (!cleanTitle) {
@@ -2602,19 +2609,28 @@ const AddDesignModal = ({
       .map((t) => t.trim())
       .filter(Boolean);
 
-    onSaveDesign(selectedSlotId, {
-      title: cleanTitle,
-      editionLabel: `${parsedTags[0] || "Seasonal"} Edition`,
-      description:
-        description.trim() ||
-        "Bespoke Noel & Co. digital stationery card with tactile envelope reveal and interactive guest RSVP.",
-      tags: parsedTags.length > 0 ? parsedTags : ["Holiday Edition"],
-      themeColor: selectedSwatch.value,
-      accentColor: "#C5A059",
-      sealColor: selectedSwatch.seal,
-      videoSrc: videoSrc.trim(),
-    });
-    onClose();
+    setIsSaving(true);
+    try {
+      await onSaveDesign(selectedSlotId, {
+        title: cleanTitle,
+        editionLabel: `${parsedTags[0] || "Seasonal"} Edition`,
+        description:
+          description.trim() ||
+          "Bespoke Noel & Co. digital stationery card with tactile envelope reveal and interactive guest RSVP.",
+        tags: parsedTags.length > 0 ? parsedTags : ["Holiday Edition"],
+        themeColor: selectedSwatch.value,
+        accentColor: "#C5A059",
+        sealColor: selectedSwatch.seal,
+        videoSrc: videoSrc.trim(),
+      });
+      onClose();
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error ? error.message : "Could not save this design.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -2655,6 +2671,7 @@ const AddDesignModal = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={isSaving}
             className="btn btn-sm rounded-circle d-flex align-items-center justify-content-center nc-icon-circle-btn"
             aria-label="Close modal"
           >
@@ -2795,16 +2812,18 @@ const AddDesignModal = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="btn px-4 py-2 rounded-3 nc-btn-outline-gold"
             >
               Cancel
             </button>
             <button
               type="submit"
+              disabled={isSaving}
               className="btn px-4 py-2 rounded-3 d-inline-flex align-items-center gap-2 nc-btn-pine"
             >
               <Check size={14} style={{ color: "#C5A059" }} />
-              <span>Publish to Grid</span>
+              <span>{isSaving ? "Saving..." : "Publish to Grid"}</span>
             </button>
           </div>
         </form>
@@ -6020,6 +6039,7 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
   useNoelAssets();
 
   const [templates, setTemplates] = useState(INITIAL_INVITATION_TEMPLATES);
+  const [designsError, setDesignsError] = useState("");
   const [activeFilter, setActiveFilter] = useState("all"); // 'all' | 'active' | 'empty'
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [addModalState, setAddModalState] = useState({
@@ -6032,6 +6052,46 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
     setActiveFilter("all");
     setPreviewTemplate(null);
   }, [category]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchInvitationDesigns(controller.signal)
+      .then((savedDesigns) => {
+        if (!Array.isArray(savedDesigns)) {
+          throw new Error("The invitation API returned an invalid design list.");
+        }
+
+        const savedBySlot = new Map(
+          savedDesigns.map((design) => [design.slotId, design]),
+        );
+        setTemplates((current) =>
+          current.map((template) => {
+            const savedDesign = savedBySlot.get(template.id);
+            if (!savedDesign) return template;
+
+            const {
+              slotId,
+              createdAt: _createdAt,
+              updatedAt: _updatedAt,
+              ...design
+            } = savedDesign;
+            return {
+              ...template,
+              ...design,
+              id: slotId,
+              status: "active",
+              isBuiltIn: false,
+            };
+          }),
+        );
+        setDesignsError("");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setDesignsError(error.message);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   const categoryTemplates =
     category === "all"
@@ -6054,45 +6114,98 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
 
   const currentCategoryMeta = CATEGORY_META[category] || CATEGORY_META.all;
 
-  const handleUpdateVideoSrc = useCallback((slotId, newVideoSrc) => {
+  const handleUpdateVideoSrc = useCallback(async (slotId, newVideoSrc) => {
+    const template = templates.find((item) => item.id === slotId);
     setTemplates((prev) =>
       prev.map((item) =>
         item.id === slotId ? { ...item, videoSrc: newVideoSrc } : item,
       ),
     );
-  }, []);
+    setDesignsError("");
 
-  const handleSaveNewDesign = useCallback((slotId, newDesignData) => {
+    if (
+      !template ||
+      template.isBuiltIn ||
+      (newVideoSrc !== "" && !/^https?:\/\//i.test(newVideoSrc))
+    ) {
+      return;
+    }
+
+    try {
+      const savedDesign = await saveInvitationDesign(slotId, {
+        ...template,
+        videoSrc: newVideoSrc,
+      });
+      setTemplates((prev) =>
+        prev.map((item) =>
+          item.id === slotId
+            ? {
+                ...item,
+                ...savedDesign,
+                id: slotId,
+                status: "active",
+                isBuiltIn: false,
+              }
+            : item,
+        ),
+      );
+    } catch (error) {
+      setDesignsError(error.message);
+    }
+  }, [templates]);
+
+  const handleSaveNewDesign = useCallback(async (slotId, newDesignData) => {
+    const slot = templates.find((item) => item.id === slotId);
+    if (!slot || slot.isBuiltIn) {
+      throw new Error("The selected slot is not available for a custom design.");
+    }
+
+    const savedDesign = await saveInvitationDesign(slotId, {
+      ...newDesignData,
+      category: slot.category,
+    });
     setTemplates((prev) =>
       prev.map((item) =>
         item.id === slotId
           ? {
               ...item,
-              ...newDesignData,
+              ...savedDesign,
+              id: slotId,
               status: "active",
+              isBuiltIn: false,
             }
           : item,
       ),
     );
-  }, []);
+    setDesignsError("");
+  }, [templates]);
 
-  const handleClearCustomSlot = useCallback((slotId) => {
-    setTemplates((prev) =>
-      prev.map((item) =>
-        item.id === slotId && !item.isBuiltIn
-          ? {
-              ...item,
-              status: "empty",
-              title: "",
-              editionLabel: "",
-              description: "",
-              tags: [],
-              videoSrc: "",
-            }
-          : item,
-      ),
-    );
-  }, []);
+  const handleClearCustomSlot = useCallback(async (slotId) => {
+    const slot = templates.find((item) => item.id === slotId);
+    if (!slot || slot.isBuiltIn) return;
+
+    try {
+      await deleteInvitationDesign(slotId);
+      setTemplates((prev) =>
+        prev.map((item) =>
+          item.id === slotId
+            ? {
+                ...item,
+                status: "empty",
+                title: "",
+                editionLabel: "",
+                description: "",
+                tags: [],
+                videoSrc: "",
+              }
+            : item,
+        ),
+      );
+      setDesignsError("");
+    } catch (error) {
+      setDesignsError(error.message);
+    }
+  }, [templates]);
 
   const routeLinks = [
     { path: "/", catId: "all", label: "All Templates (/)" },
@@ -6208,6 +6321,11 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
           2. BOOTSTRAP 5 RESPONSIVE 3-COLUMN INVITATION TEMPLATE GRID
          ==================================================================== */}
       <main className="container py-5">
+        {designsError && (
+          <div className="alert alert-warning" role="alert">
+            {designsError}
+          </div>
+        )}
         <div className="row g-4">
           {filteredTemplates.map((slot) => (
             <div key={slot.id} className="col-12 col-md-6 col-lg-4">

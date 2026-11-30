@@ -1,0 +1,42 @@
+async function request(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error("Could not reach the invitation API. Start it with npm run dev:api.");
+  }
+
+  if (response.status === 204) return null;
+
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("The invitation API returned an invalid response.");
+  }
+
+  if (!response.ok) {
+    throw new Error(body.error || `Invitation API request failed (${response.status}).`);
+  }
+
+  return body;
+}
+
+export function fetchInvitationDesigns(signal) {
+  return request("/api/designs", { signal });
+}
+
+export function saveInvitationDesign(slotId, design) {
+  return request(`/api/designs/${encodeURIComponent(slotId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(design),
+  });
+}
+
+export function deleteInvitationDesign(slotId) {
+  return request(`/api/designs/${encodeURIComponent(slotId)}`, {
+    method: "DELETE",
+  });
+}
