@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   deleteInvitationDesign,
@@ -6066,7 +6058,9 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
     fetchInvitationDesigns(controller.signal)
       .then((savedDesigns) => {
         if (!Array.isArray(savedDesigns)) {
-          throw new Error("The invitation API returned an invalid design list.");
+          throw new Error(
+            "The invitation API returned an invalid design list.",
+          );
         }
 
         const savedBySlot = new Map(
@@ -6122,27 +6116,61 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
 
   const currentCategoryMeta = CATEGORY_META[category] || CATEGORY_META.all;
 
-  const handleUpdateVideoSrc = useCallback(async (slotId, newVideoSrc) => {
-    const template = templates.find((item) => item.id === slotId);
-    setTemplates((prev) =>
-      prev.map((item) =>
-        item.id === slotId ? { ...item, videoSrc: newVideoSrc } : item,
-      ),
-    );
-    setDesignsError("");
+  const handleUpdateVideoSrc = useCallback(
+    async (slotId, newVideoSrc) => {
+      const template = templates.find((item) => item.id === slotId);
+      setTemplates((prev) =>
+        prev.map((item) =>
+          item.id === slotId ? { ...item, videoSrc: newVideoSrc } : item,
+        ),
+      );
+      setDesignsError("");
 
-    if (
-      !template ||
-      template.isBuiltIn ||
-      (newVideoSrc !== "" && !/^https?:\/\//i.test(newVideoSrc))
-    ) {
-      return;
-    }
+      if (
+        !template ||
+        template.isBuiltIn ||
+        (newVideoSrc !== "" && !/^https?:\/\//i.test(newVideoSrc))
+      ) {
+        return;
+      }
 
-    try {
+      try {
+        const savedDesign = await saveInvitationDesign(slotId, {
+          ...template,
+          videoSrc: newVideoSrc,
+        });
+        setTemplates((prev) =>
+          prev.map((item) =>
+            item.id === slotId
+              ? {
+                  ...item,
+                  ...savedDesign,
+                  id: slotId,
+                  status: "active",
+                  isBuiltIn: false,
+                }
+              : item,
+          ),
+        );
+      } catch (error) {
+        setDesignsError(error.message);
+      }
+    },
+    [templates],
+  );
+
+  const handleSaveNewDesign = useCallback(
+    async (slotId, newDesignData) => {
+      const slot = templates.find((item) => item.id === slotId);
+      if (!slot || slot.isBuiltIn) {
+        throw new Error(
+          "The selected slot is not available for a custom design.",
+        );
+      }
+
       const savedDesign = await saveInvitationDesign(slotId, {
-        ...template,
-        videoSrc: newVideoSrc,
+        ...newDesignData,
+        category: slot.category,
       });
       setTemplates((prev) =>
         prev.map((item) =>
@@ -6157,63 +6185,40 @@ function CategoryTemplatesPage({ category = "all", onNavigate }) {
             : item,
         ),
       );
-    } catch (error) {
-      setDesignsError(error.message);
-    }
-  }, [templates]);
-
-  const handleSaveNewDesign = useCallback(async (slotId, newDesignData) => {
-    const slot = templates.find((item) => item.id === slotId);
-    if (!slot || slot.isBuiltIn) {
-      throw new Error("The selected slot is not available for a custom design.");
-    }
-
-    const savedDesign = await saveInvitationDesign(slotId, {
-      ...newDesignData,
-      category: slot.category,
-    });
-    setTemplates((prev) =>
-      prev.map((item) =>
-        item.id === slotId
-          ? {
-              ...item,
-              ...savedDesign,
-              id: slotId,
-              status: "active",
-              isBuiltIn: false,
-            }
-          : item,
-      ),
-    );
-    setDesignsError("");
-  }, [templates]);
-
-  const handleClearCustomSlot = useCallback(async (slotId) => {
-    const slot = templates.find((item) => item.id === slotId);
-    if (!slot || slot.isBuiltIn) return;
-
-    try {
-      await deleteInvitationDesign(slotId);
-      setTemplates((prev) =>
-        prev.map((item) =>
-          item.id === slotId
-            ? {
-                ...item,
-                status: "empty",
-                title: "",
-                editionLabel: "",
-                description: "",
-                tags: [],
-                videoSrc: "",
-              }
-            : item,
-        ),
-      );
       setDesignsError("");
-    } catch (error) {
-      setDesignsError(error.message);
-    }
-  }, [templates]);
+    },
+    [templates],
+  );
+
+  const handleClearCustomSlot = useCallback(
+    async (slotId) => {
+      const slot = templates.find((item) => item.id === slotId);
+      if (!slot || slot.isBuiltIn) return;
+
+      try {
+        await deleteInvitationDesign(slotId);
+        setTemplates((prev) =>
+          prev.map((item) =>
+            item.id === slotId
+              ? {
+                  ...item,
+                  status: "empty",
+                  title: "",
+                  editionLabel: "",
+                  description: "",
+                  tags: [],
+                  videoSrc: "",
+                }
+              : item,
+          ),
+        );
+        setDesignsError("");
+      } catch (error) {
+        setDesignsError(error.message);
+      }
+    },
+    [templates],
+  );
 
   const routeLinks = [
     { path: "/", catId: "all", label: "All Templates (/)" },

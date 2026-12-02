@@ -1,19 +1,12 @@
-
-
-
-
-
-
-
-
-
 async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(path, options);
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new Error("Could not reach the invitation API. Start it with npm run dev:api.");
+    throw new Error(
+      "Could not reach the invitation API. Start it with npm run dev:api.",
+    );
   }
 
   if (response.status === 204) return null;
@@ -26,7 +19,9 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(body.error || `Invitation API request failed (${response.status}).`);
+    throw new Error(
+      body.error || `Invitation API request failed (${response.status}).`,
+    );
   }
 
   return body;
