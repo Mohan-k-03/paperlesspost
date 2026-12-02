@@ -44,3 +44,17 @@ export function deleteInvitationDesign(slotId) {
     method: "DELETE",
   });
 }
+
+export function fetchUserPurchases(email, signal) {
+  return request(`/api/purchases?email=${encodeURIComponent(email)}`, {
+    signal,
+  });
+}
+
+export function confirmTemplatePurchase(purchasePayload) {
+  return request("/api/purchases/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(purchasePayload),
+  });
+}
