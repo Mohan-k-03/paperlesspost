@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
-import AdultBirthdayInvitation from "./adult_bday.jsx";
+import {
+  AdultBirthdayPage,
+  HolidayPage,
+  KidsBirthdayPage,
+  WeddingPage,
+} from "./adult_bday.jsx";
+import BabyBirthdayInvitation from "./BabyBirthdayInvitation.jsx";
 
 /**
  * Navigation Menu Categories (Left Offcanvas Drawer)
@@ -293,12 +299,173 @@ const CANDLELIT_POSTER_URI = `data:image/svg+xml;utf8,${encodeURIComponent(`
 </svg>
 `)}`;
 
+const DEDICATED_CATEGORY_PAGES = {
+  Holiday: HolidayPage,
+  "Kids' Bday": KidsBirthdayPage,
+  "Adult Bday": AdultBirthdayPage,
+  Wedding: WeddingPage,
+  Baby: BabyBirthdayInvitation,
+  "Baby Shower": BabyBirthdayInvitation,
+  "Christmas Party": HolidayPage,
+};
+
+function CategoryInvitationPage({ category, collection, onBack }) {
+  const isGreetingCard = [
+    "Thanksgiving",
+    "Christmas Card",
+    "Holiday Card",
+    "New Year Card",
+    "Greeting Card",
+  ].includes(category);
+  const icon =
+    ALL_SEARCH_SUBHEADS.find((item) => item.label === category)?.icon ||
+    HERO_RECTANGLES.find((item) => item.id === category)?.icon ||
+    "bi-envelope-paper-heart";
+
+  return (
+    <main
+      className="min-vh-100 py-4 py-md-5"
+      style={{ backgroundColor: "#FAF6F0", color: "#23140E" }}
+    >
+      <div className="container px-3 px-lg-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="btn rounded-pill mb-4"
+          style={{
+            border: "1px solid rgba(200, 155, 60, 0.6)",
+            backgroundColor: "#FFFFFF",
+            color: "#23140E",
+            fontWeight: 600,
+          }}
+        >
+          <i className="bi bi-arrow-left me-2" />
+          Back to collections
+        </button>
+
+        <section className="row justify-content-center">
+          <div className="col-12 col-lg-10">
+            <header className="text-center mb-4 mb-md-5">
+              <span
+                className="text-uppercase fw-bold"
+                style={{
+                  color: collection.accentBg,
+                  fontSize: "0.72rem",
+                  letterSpacing: "0.16em",
+                }}
+              >
+                {collection.eyebrow}
+              </span>
+              <h1
+                className="fw-bold mt-2 mb-3"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              >
+                {collection.title}
+              </h1>
+              <p className="text-muted mx-auto mb-0" style={{ maxWidth: 680 }}>
+                {collection.description}
+              </p>
+            </header>
+
+            <article
+              className="mx-auto p-3 p-md-5 shadow-lg"
+              style={{
+                maxWidth: 760,
+                borderRadius: 20,
+                background: `linear-gradient(145deg, ${collection.accentBg}, #23140E)`,
+              }}
+            >
+              <div
+                className="p-4 p-md-5 text-center shadow-sm"
+                style={{
+                  minHeight: 340,
+                  border: "1px solid rgba(200, 155, 60, 0.75)",
+                  borderRadius: 12,
+                  backgroundColor: "#FAF6F0",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <span
+                  className="d-inline-flex align-items-center justify-content-center rounded-circle mb-4"
+                  style={{
+                    width: 64,
+                    height: 64,
+                    color: collection.accentBg,
+                    border: `1px solid ${collection.accentBg}`,
+                    fontSize: "1.5rem",
+                  }}
+                  aria-hidden="true"
+                >
+                  <i className={`bi ${icon}`} />
+                </span>
+                <span
+                  className="text-uppercase fw-bold mb-3"
+                  style={{
+                    color: collection.accentBg,
+                    fontSize: "0.68rem",
+                    letterSpacing: "0.18em",
+                  }}
+                >
+                  {isGreetingCard ? "A note from Noel & Co." : "You are invited"}
+                </span>
+                <h2
+                  className="fw-bold mb-3"
+                  style={{
+                    color: "#23140E",
+                    fontFamily: "'Playfair Display', Georgia, serif",
+                  }}
+                >
+                  {category}
+                </h2>
+                <div
+                  className="mb-3"
+                  style={{
+                    width: 72,
+                    height: 1,
+                    backgroundColor: collection.accentBg,
+                  }}
+                />
+                <p
+                  className="mb-4"
+                  style={{ maxWidth: 480, lineHeight: 1.7, color: "#5C4033" }}
+                >
+                  {isGreetingCard
+                    ? `Thoughtful wishes for your ${category.toLowerCase()} collection.`
+                    : `A distinctive invitation for your next ${category.toLowerCase()} celebration.`}
+                </p>
+                <span
+                  className="text-uppercase fw-semibold"
+                  style={{
+                    color: collection.accentBg,
+                    fontSize: "0.68rem",
+                    letterSpacing: "0.12em",
+                  }}
+                >
+                  {collection.paperSpec}
+                </span>
+              </div>
+            </article>
+
+            <div className="text-center mt-4">
+              <span className="small text-muted">{collection.count}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function App() {
   // Navigation & Drawer States
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("Christmas Party");
+  const [openedCategory, setOpenedCategory] = useState(null);
 
   // Auth & Profile Modal States
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -390,6 +557,7 @@ export default function App() {
   // Select category from Offcanvas Drawer, Search Bar, or Hero Rectangle
   const handleSelectCategory = (categoryName, options = {}) => {
     setActiveCategory(categoryName);
+    setOpenedCategory(COLLECTION_CATALOG[categoryName] ? categoryName : null);
     if (options.closeDrawer) setDrawerOpen(false);
     if (options.closeSearch) setSearchOpen(false);
 
@@ -486,30 +654,46 @@ export default function App() {
   const currentCollection =
     COLLECTION_CATALOG[activeCategory] || COLLECTION_CATALOG["Christmas Party"];
 
-  if (["Kids' Bday", "Holiday", "Adult Bday"].includes(activeCategory)) {
+  if (openedCategory) {
+    const CategoryPage = DEDICATED_CATEGORY_PAGES[openedCategory];
+    const handleBackToCollections = () => {
+      setOpenedCategory(null);
+      setActiveCategory("Christmas Party");
+    };
+
     return (
-      <>
-        <button
-          type="button"
-          onClick={() => setActiveCategory("Christmas Party")}
-          className="btn shadow-sm"
-          style={{
-            position: "fixed",
-            top: "1rem",
-            left: "1rem",
-            zIndex: 1100,
-            border: "1px solid rgba(200, 155, 60, 0.6)",
-            borderRadius: "999px",
-            backgroundColor: "#FAF6F0",
-            color: "#23140E",
-            fontWeight: 600,
-          }}
-        >
-          <i className="bi bi-arrow-left me-2" />
-          Back to collections
-        </button>
-        <AdultBirthdayInvitation />
-      </>
+      <div>
+        {CategoryPage && (
+          <button
+            type="button"
+            onClick={handleBackToCollections}
+            className="btn shadow-sm"
+            style={{
+              position: "fixed",
+              top: "1rem",
+              left: "1rem",
+              zIndex: 1100,
+              border: "1px solid rgba(200, 155, 60, 0.6)",
+              borderRadius: "999px",
+              backgroundColor: "#FAF6F0",
+              color: "#23140E",
+              fontWeight: 600,
+            }}
+          >
+            <i className="bi bi-arrow-left me-2" />
+            Back to collections
+          </button>
+        )}
+        {CategoryPage ? (
+          <CategoryPage />
+        ) : (
+          <CategoryInvitationPage
+            category={openedCategory}
+            collection={COLLECTION_CATALOG[openedCategory]}
+            onBack={handleBackToCollections}
+          />
+        )}
+      </div>
     );
   }
 
@@ -1668,8 +1852,7 @@ export default function App() {
                           key={tab}
                           type="button"
                           onClick={() => {
-                            setSelectedGreetingTab(tab);
-                            setActiveCategory(tab);
+                            handleSelectCategory(tab);
                           }}
                           className="btn btn-sm"
                           style={{
