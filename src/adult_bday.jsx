@@ -3671,22 +3671,22 @@ const FullInteractivePreviewModal = ({
           }
           className="btn btn-sm d-flex flex-column align-items-center gap-1 pt-2 pb-1 text-center border-0"
         >
-          <span
+          {/* <span
             className="px-3 py-1 rounded-pill nc-micro-label"
             style={{ color: isBirthday ? "#f3f0e8" : theme.colors.mutedText }}
           >
             Scroll down to respond ↓
-          </span>
-          <ChevronDown
+          </span> */}
+          {/* <ChevronDown
             size={18}
             className="nc-bounce"
             style={{ color: theme.colors.accent }}
-          />
+          /> */}
         </button>
       </section>
 
       {/* STAGE 1: COMPACT TWO-BUTTON RSVP */}
-      <section
+      {/* <section
         ref={rsvpSectionRef}
         aria-label="RSVP Response"
         className="position-relative w-100 d-flex flex-column align-items-center justify-content-center px-3 py-5 nc-stage-rsvp nc-z-2"
@@ -3811,7 +3811,7 @@ const FullInteractivePreviewModal = ({
             </div>
           )}
         </div>
-      </section>
+      </section> */}
 
       {/* STAGE 2: EDITORIAL WEBSITE BRAND REVEAL ("NOEL & CO.") */}
       <footer
