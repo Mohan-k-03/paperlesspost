@@ -1,7 +1,11 @@
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
+
 async function request(path, options = {}) {
   let response;
   try {
-    response = await fetch(path, options);
+    response = await fetch(`${API_BASE_URL}${path}`, options);
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new Error(
@@ -27,8 +31,28 @@ async function request(path, options = {}) {
   return body;
 }
 
-export function fetchInvitationDesigns(signal) {
-  return request("/api/designs", { signal });
+export function fetchInvitationDesigns(signal, category) {
+  const query =
+    category && category !== "all"
+      ? `?category=${encodeURIComponent(category)}`
+      : "";
+  return request(`/api/designs${query}`, { signal });
+}
+
+export function createInvitationDesign(design) {
+  return request("/api/designs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(design),
+  });
+}
+
+export function seedInvitationDesigns(designs) {
+  return request("/api/designs/seed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ designs }),
+  });
 }
 
 export function saveInvitationDesign(slotId, design) {

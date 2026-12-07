@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import express from "express";
 import { MongoClient } from "mongodb";
-import { isCustomDesignSlot, validateDesign } from "./designValidation.js";
+import { isValidDesignId, validateDesign } from "./designValidation.js";
 
 if (existsSync(".env")) {
   process.loadEnvFile();
@@ -14,10 +14,16 @@ if (!mongoUri) {
   );
 }
 
-const port = Number(process.env.API_PORT ?? 3001);
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error("API_PORT must be a valid TCP port.");
+  throw new Error("PORT / API_PORT must be a valid TCP port.");
 }
+
+const host = process.env.API_HOST?.trim() || "0.0.0.0";
+const allowedOrigins = (process.env.CORS_ORIGIN || "*")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 const client = new MongoClient(mongoUri);
 await client.connect();
@@ -30,19 +36,136 @@ const purchases = database.collection("invitation_purchases");
 await purchases.createIndex({ userEmail: 1, templateId: 1 }, { unique: true });
 
 const app = express();
-app.use(express.json({ limit: "32kb" }));
+
+app.use((request, response, next) => {
+  const origin = request.headers.origin;
+  if (allowedOrigins.includes("*")) {
+    response.setHeader("Access-Control-Allow-Origin", "*");
+  } else if (origin && allowedOrigins.includes(origin)) {
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Vary", "Origin");
+  }
+  response.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET,POST,PUT,DELETE,OPTIONS",
+  );
+  response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (request.method === "OPTIONS") {
+    response.status(204).end();
+    return;
+  }
+  next();
+});
+
+app.use(express.json({ limit: "5mb" }));
 
 app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
 });
 
-app.get("/api/designs", async (_request, response) => {
+app.get("/api/designs", async (request, response) => {
+  const category =
+    typeof request.query.category === "string"
+      ? request.query.category.trim()
+      : "";
+  const filter = category && category !== "all" ? { category } : {};
+
   const savedDesigns = await designs
-    .find({}, { projection: { _id: 0 } })
-    .sort({ category: 1, slotId: 1 })
+    .find(filter, { projection: { _id: 0 } })
+    .sort({ isBuiltIn: -1, category: 1, slotNumber: 1, slotId: 1 })
     .toArray();
 
   response.json(savedDesigns);
+});
+
+app.post("/api/designs", async (request, response) => {
+  const body = request.body || {};
+  const categorySlug =
+    typeof body.category === "string" && body.category.trim()
+      ? body.category.trim()
+      : "holiday";
+  const slotId =
+    typeof body.slotId === "string" && body.slotId.trim()
+      ? body.slotId.trim()
+      : typeof body.id === "string" && body.id.trim()
+        ? body.id.trim()
+        : `${categorySlug}-custom-${Date.now()}`;
+
+  const validation = validateDesign(slotId, body);
+  if (validation.error) {
+    response.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const now = new Date();
+  await designs.updateOne(
+    { slotId: validation.value.slotId },
+    {
+      $set: { ...validation.value, updatedAt: now },
+      $setOnInsert: { createdAt: now },
+    },
+    { upsert: true },
+  );
+
+  const savedDesign = await designs.findOne(
+    { slotId: validation.value.slotId },
+    { projection: { _id: 0 } },
+  );
+  if (!savedDesign) {
+    throw new Error("Saved design was not found after the database update.");
+  }
+
+  response.status(201).json(savedDesign);
+});
+
+app.post("/api/designs/seed", async (request, response) => {
+  const incoming = request.body?.designs;
+  if (!Array.isArray(incoming) || incoming.length === 0 || incoming.length > 100) {
+    response
+      .status(400)
+      .json({ error: "Provide between 1 and 100 designs to seed." });
+    return;
+  }
+
+  const operations = [];
+  const now = new Date();
+
+  for (const item of incoming) {
+    const slotId = item?.slotId || item?.id || "";
+    const validation = validateDesign(slotId, item);
+    if (validation.error) {
+      response.status(400).json({
+        error: `Invalid seed design "${slotId}": ${validation.error}`,
+      });
+      return;
+    }
+
+    operations.push({
+      updateOne: {
+        filter: { slotId: validation.value.slotId },
+        update: {
+          $setOnInsert: {
+            ...validation.value,
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
+        upsert: true,
+      },
+    });
+  }
+
+  const result = await designs.bulkWrite(operations, { ordered: false });
+  const allDesigns = await designs
+    .find({}, { projection: { _id: 0 } })
+    .sort({ isBuiltIn: -1, category: 1, slotNumber: 1, slotId: 1 })
+    .toArray();
+
+  response.status(200).json({
+    inserted: result.upsertedCount,
+    designs: allDesigns,
+  });
 });
 
 app.put("/api/designs/:slotId", async (request, response) => {
@@ -54,7 +177,7 @@ app.put("/api/designs/:slotId", async (request, response) => {
 
   const now = new Date();
   await designs.updateOne(
-    { slotId: request.params.slotId },
+    { slotId: validation.value.slotId },
     {
       $set: { ...validation.value, updatedAt: now },
       $setOnInsert: { createdAt: now },
@@ -63,7 +186,7 @@ app.put("/api/designs/:slotId", async (request, response) => {
   );
 
   const savedDesign = await designs.findOne(
-    { slotId: request.params.slotId },
+    { slotId: validation.value.slotId },
     { projection: { _id: 0 } },
   );
   if (!savedDesign) {
@@ -74,12 +197,12 @@ app.put("/api/designs/:slotId", async (request, response) => {
 });
 
 app.delete("/api/designs/:slotId", async (request, response) => {
-  if (!isCustomDesignSlot(request.params.slotId)) {
-    response.status(400).json({ error: "Unknown custom invitation slot." });
+  if (!isValidDesignId(request.params.slotId)) {
+    response.status(400).json({ error: "Invalid design ID." });
     return;
   }
 
-  await designs.deleteOne({ slotId: request.params.slotId });
+  await designs.deleteOne({ slotId: request.params.slotId.trim() });
   response.status(204).end();
 });
 
@@ -162,6 +285,6 @@ app.use((error, _request, response, next) => {
   });
 });
 
-app.listen(port, "127.0.0.1", () => {
-  console.log(`Invitation API listening on http://127.0.0.1:${port}`);
+app.listen(port, host, () => {
+  console.log(`Invitation API listening on http://${host}:${port}`);
 });

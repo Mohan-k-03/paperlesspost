@@ -3,6 +3,7 @@ import {
   deleteInvitationDesign,
   fetchInvitationDesigns,
   saveInvitationDesign,
+  seedInvitationDesigns,
   fetchUserPurchases,
   confirmTemplatePurchase,
 } from "./designApi.js";
@@ -3127,6 +3128,7 @@ const AddAssetTemplateModal = ({
   const [venueText, setVenueText] = useState("THE CONSERVATORY");
   const [textColor, setTextColor] = useState("#1C1917");
   const [errorMsg, setErrorMsg] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -3141,6 +3143,7 @@ const AddAssetTemplateModal = ({
     setVenueText("THE CONSERVATORY");
     setTextColor("#1C1917");
     setErrorMsg("");
+    setIsSaving(false);
   }, [isOpen, defaultCategory]);
 
   if (!isOpen) return null;
@@ -3173,63 +3176,73 @@ const AddAssetTemplateModal = ({
             ? buildWeddingStaticAsset({})
             : buildHolidayStaticAsset({});
 
-    await onSaveDesign({
-      category,
-      price: Math.max(0, Number(price) || 149),
-      title: title.trim(),
-      editionLabel: "Custom Static Asset",
-      description:
-        "Custom static artwork template paired with live 3D envelope reveal and editable text overlays.",
-      tags: ["Custom Asset", "1080×1440 PNG"],
-      defaultEnvelopeId: envelopeId,
-      defaultSealText: sealText.trim() || "N&C",
-      assetUrl: customAssetUrl.trim() || fallbackAsset,
-      textZones: [
-        {
-          id: "headline",
-          label: "Main Headline",
-          value: headlineText,
-          x: 50,
-          y: 34,
-          maxWidth: 78,
-          fontFamily: "'Cormorant Garamond', Georgia, serif",
-          canvasFont: "700 32px Georgia, serif",
-          fontSize: 32,
-          uppercase: false,
-          color: textColor,
-          align: "center",
-        },
-        {
-          id: "dateTime",
-          label: "Date & Time",
-          value: dateTimeText,
-          x: 50,
-          y: 74,
-          maxWidth: 80,
-          fontFamily: "'Cormorant Garamond', Georgia, serif",
-          canvasFont: "600 18px Georgia, serif",
-          fontSize: 18,
-          uppercase: false,
-          color: textColor,
-          align: "center",
-        },
-        {
-          id: "venue",
-          label: "Venue",
-          value: venueText,
-          x: 50,
-          y: 82,
-          maxWidth: 80,
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-          canvasFont: "700 11px 'Plus Jakarta Sans', sans-serif",
-          fontSize: 11,
-          uppercase: true,
-          color: textColor,
-          align: "center",
-        },
-      ],
-    });
-    onClose();
+    setErrorMsg("");
+    setIsSaving(true);
+    try {
+      await onSaveDesign({
+        category,
+        price: Math.max(0, Number(price) || 149),
+        title: title.trim(),
+        editionLabel: "Custom Static Asset",
+        description:
+          "Custom static artwork template paired with live 3D envelope reveal and editable text overlays.",
+        tags: ["Custom Asset", "1080×1440 PNG"],
+        defaultEnvelopeId: envelopeId,
+        defaultSealText: sealText.trim() || "N&C",
+        assetUrl: customAssetUrl.trim() || fallbackAsset,
+        textZones: [
+          {
+            id: "headline",
+            label: "Main Headline",
+            value: headlineText,
+            x: 50,
+            y: 34,
+            maxWidth: 78,
+            fontFamily: "'Cormorant Garamond', Georgia, serif",
+            canvasFont: "700 32px Georgia, serif",
+            fontSize: 32,
+            uppercase: false,
+            color: textColor,
+            align: "center",
+          },
+          {
+            id: "dateTime",
+            label: "Date & Time",
+            value: dateTimeText,
+            x: 50,
+            y: 74,
+            maxWidth: 80,
+            fontFamily: "'Cormorant Garamond', Georgia, serif",
+            canvasFont: "600 18px Georgia, serif",
+            fontSize: 18,
+            uppercase: false,
+            color: textColor,
+            align: "center",
+          },
+          {
+            id: "venue",
+            label: "Venue",
+            value: venueText,
+            x: 50,
+            y: 82,
+            maxWidth: 80,
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            canvasFont: "700 11px 'Plus Jakarta Sans', sans-serif",
+            fontSize: 11,
+            uppercase: true,
+            color: textColor,
+            align: "center",
+          },
+        ],
+      });
+      onClose();
+    } catch (error) {
+      setErrorMsg(
+        error?.message || "Could not save template to the API server.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -3418,8 +3431,8 @@ const AddAssetTemplateModal = ({
             >
               Cancel
             </button>
-            <button type="submit" className="btn nc-btn-pine">
-              Publish to Grid
+            <button type="submit" disabled={isSaving} className="btn nc-btn-pine">
+              {isSaving ? "Saving..." : "Publish to Grid"}
             </button>
           </div>
         </form>
@@ -3637,6 +3650,72 @@ const NoelScopedStyles = () => (
  * 13. REUSABLE CATEGORY PAGE SHELL
  * ============================================================================
  */
+function mapTemplateToApiPayload(template) {
+  return {
+    slotId: template.id || template.slotId,
+    category: template.category,
+    slotNumber: template.slotNumber || "",
+    isBuiltIn: Boolean(template.isBuiltIn),
+    price: Number(template.price ?? 149),
+    title: template.title,
+    editionLabel: template.editionLabel || "Custom Static Asset",
+    description: template.description || "",
+    tags: Array.isArray(template.tags) && template.tags.length > 0
+      ? template.tags
+      : ["Custom Asset"],
+    defaultEnvelopeId: template.defaultEnvelopeId || "pine",
+    defaultSealText: template.defaultSealText || "N&C",
+    assetUrl: template.assetUrl || "",
+    textZones: Array.isArray(template.textZones) ? template.textZones : [],
+    photoSlot: template.photoSlot || null,
+    themeColor: template.themeColor || "#1B3B2B",
+    accentColor: template.accentColor || "#C5A059",
+    sealColor: template.sealColor || "#8B2635",
+    videoSrc: template.videoSrc || "",
+  };
+}
+
+function mapServerDesignToTemplate(record, index = 0) {
+  const fallbackAsset =
+    record.category === "kids-bday"
+      ? buildKidsStaticAsset({})
+      : record.category === "adult-bday"
+        ? buildAdultBdayStaticAsset({})
+        : record.category === "wedding"
+          ? buildWeddingStaticAsset({})
+          : buildHolidayStaticAsset({});
+
+  return {
+    ...record,
+    id: record.slotId || record.id,
+    slotNumber: record.slotNumber || String(index + 1).padStart(2, "0"),
+    isBuiltIn: Boolean(record.isBuiltIn),
+    price: Number(record.price ?? 149),
+    defaultEnvelopeId: record.defaultEnvelopeId || "pine",
+    defaultSealText: record.defaultSealText || "N&C",
+    assetUrl: record.assetUrl || fallbackAsset,
+    textZones:
+      Array.isArray(record.textZones) && record.textZones.length > 0
+        ? record.textZones
+        : [
+            {
+              id: "title",
+              label: "Title",
+              value: record.title,
+              x: 50,
+              y: 40,
+              maxWidth: 78,
+              fontFamily: "'Cormorant Garamond', Georgia, serif",
+              canvasFont: "700 32px Georgia, serif",
+              fontSize: 32,
+              color: "#1C1917",
+              align: "center",
+            },
+          ],
+    photoSlot: record.photoSlot || null,
+  };
+}
+
 function CategoryTemplatesPage({
   category = "all",
   user: externalUser,
@@ -3669,42 +3748,61 @@ function CategoryTemplatesPage({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchInvitationDesigns(controller.signal)
-      .then((savedDesigns) => {
-        if (!Array.isArray(savedDesigns) || savedDesigns.length === 0) return;
-        setTemplates((prev) => {
-          const existingIds = new Set(prev.map((t) => t.id));
-          const customOnes = savedDesigns
-            .filter((d) => !existingIds.has(d.slotId))
-            .map((d, idx) => ({
-              ...d,
-              id: d.slotId,
-              slotNumber: String(prev.length + idx + 1).padStart(2, "0"),
-              isBuiltIn: false,
-              price: 149,
-              defaultEnvelopeId: "pine",
-              defaultSealText: "N&C",
-              assetUrl: buildHolidayStaticAsset({}),
-              textZones: [
-                {
-                  id: "title",
-                  label: "Title",
-                  value: d.title,
-                  x: 50,
-                  y: 40,
-                  maxWidth: 78,
-                  fontFamily: "'Cormorant Garamond', Georgia, serif",
-                  canvasFont: "700 32px Georgia, serif",
-                  fontSize: 32,
-                  color: "#1C1917",
-                  align: "center",
-                },
-              ],
-            }));
-          return [...prev, ...customOnes];
-        });
-      })
-      .catch(() => {});
+
+    async function loadDesignsFromApi() {
+      let savedDesigns = await fetchInvitationDesigns(controller.signal);
+      if (!Array.isArray(savedDesigns)) savedDesigns = [];
+
+      const existingIds = new Set(savedDesigns.map((d) => d.slotId));
+      const missingBuiltIns = INITIAL_INVITATION_TEMPLATES.filter(
+        (template) => !existingIds.has(template.id),
+      );
+
+      if (missingBuiltIns.length > 0) {
+        try {
+          const seeded = await seedInvitationDesigns(
+            missingBuiltIns.map(mapTemplateToApiPayload),
+          );
+          if (Array.isArray(seeded?.designs)) {
+            savedDesigns = seeded.designs;
+          }
+        } catch {
+          // Keep fetched designs if seeding fails.
+        }
+      }
+
+      if (savedDesigns.length === 0) return;
+
+      const serverById = new Map(
+        savedDesigns.map((record, idx) => [
+          record.slotId,
+          mapServerDesignToTemplate(record, idx),
+        ]),
+      );
+
+      const merged = INITIAL_INVITATION_TEMPLATES.map(
+        (item) => serverById.get(item.id) || item,
+      );
+      const builtInIds = new Set(INITIAL_INVITATION_TEMPLATES.map((t) => t.id));
+      const customOnes = savedDesigns
+        .filter((record) => !builtInIds.has(record.slotId))
+        .map((record, idx) =>
+          mapServerDesignToTemplate(
+            record,
+            INITIAL_INVITATION_TEMPLATES.length + idx,
+          ),
+        );
+
+      setTemplates([...customOnes, ...merged]);
+    }
+
+    loadDesignsFromApi().catch((error) => {
+      if (error?.name === "AbortError") return;
+      setToastMessage(
+        error?.message || "Could not load templates from API; showing local defaults.",
+      );
+      setTimeout(() => setToastMessage(""), 4500);
+    });
 
     return () => controller.abort();
   }, []);
@@ -3868,28 +3966,32 @@ function CategoryTemplatesPage({
       isBuiltIn: false,
     };
 
-    setTemplates((prev) => [created, ...prev]);
+    const savedRecord = await saveInvitationDesign(
+      customId,
+      mapTemplateToApiPayload(created),
+    );
+    const savedTemplate = mapServerDesignToTemplate(
+      savedRecord,
+      templates.length,
+    );
 
-    try {
-      await saveInvitationDesign(customId, {
-        category: newDesignData.category,
-        title: newDesignData.title,
-        editionLabel: newDesignData.editionLabel,
-        description: newDesignData.description,
-        tags: newDesignData.tags,
-        themeColor: "#1B3B2B",
-        accentColor: "#C5A059",
-        sealColor: "#8B2635",
-        videoSrc: "",
-      });
-    } catch {}
+    setTemplates((prev) => [savedTemplate, ...prev]);
+    setToastMessage(`Saved "${savedTemplate.title}" to online database!`);
+    setTimeout(() => setToastMessage(""), 4000);
   };
 
   const handleDeleteCustomCard = async (id) => {
-    setTemplates((prev) => prev.filter((item) => item.id !== id));
     try {
       await deleteInvitationDesign(id);
-    } catch {}
+      setTemplates((prev) => prev.filter((item) => item.id !== id));
+      setToastMessage("Deleted template from database.");
+      setTimeout(() => setToastMessage(""), 3500);
+    } catch (error) {
+      setToastMessage(
+        error?.message || "Could not delete template from the API.",
+      );
+      setTimeout(() => setToastMessage(""), 4500);
+    }
   };
 
   return (
