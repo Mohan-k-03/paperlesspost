@@ -7,6 +7,7 @@ import {
   fetchUserPurchases,
   confirmTemplatePurchase,
 } from "./designApi.js";
+import { NEW_YEAR_INVITATION_TEMPLATES } from "./newYearDesigns.js";
 import {
   Sparkles,
   Check,
@@ -167,6 +168,38 @@ const ENVELOPE_PRESETS = {
     pageText: "#1C1917",
     mutedText: "#4B5262",
     isDarkPage: false,
+  },
+  ivoryGold: {
+    id: "ivoryGold",
+    label: "Ivory & Champagne Foil",
+    body: "#F4F0E6",
+    flap: "#ECE6D8",
+    pocket: "#E7E0D0",
+    liner: "#C8A44E",
+    sealBg: "#161618",
+    sealText: "#F3E5B4",
+    sealBorder: "#D4AF4E",
+    accent: "#D4AF4E",
+    pageBg: "#17171A",
+    pageText: "#F6F2E8",
+    mutedText: "#CEC6B4",
+    isDarkPage: true,
+  },
+  noirGold: {
+    id: "noirGold",
+    label: "Matte Noir & Gold Foil",
+    body: "#1E1E20",
+    flap: "#28282B",
+    pocket: "#151517",
+    liner: "#C8A24A",
+    sealBg: "#D4AF4E",
+    sealText: "#151517",
+    sealBorder: "#F5E4AE",
+    accent: "#D4AF4E",
+    pageBg: "#19191B",
+    pageText: "#F6F2E8",
+    mutedText: "#CEC6B4",
+    isDarkPage: true,
   },
 };
 
@@ -943,6 +976,7 @@ const INITIAL_INVITATION_TEMPLATES = [
       },
     ],
   },
+  ...NEW_YEAR_INVITATION_TEMPLATES,
 
   // --- ADULT BIRTHDAY (3 STATIC ASSETS + LIVE TEXT OVERLAYS) ---
   {

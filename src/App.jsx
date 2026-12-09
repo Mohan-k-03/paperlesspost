@@ -659,21 +659,50 @@ export default function App() {
           font-family: 'Playfair Display', Georgia, serif;
         }
 
+        .noel-promo-strip {
+          background: linear-gradient(90deg, #1E110C 0%, #2D1A12 50%, #1E110C 100%);
+          color: #F4E9D2;
+          border-bottom: 1px solid rgba(200, 155, 60, 0.35);
+          font-size: 0.72rem;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+        }
+
+        .noel-promo-link {
+          background: transparent;
+          border: 0;
+          padding: 0;
+          color: var(--noel-gold-light);
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          cursor: pointer;
+          transition: color 0.2s ease;
+        }
+
+        .noel-promo-link:hover {
+          color: #FFFFFF;
+        }
+
         .noel-navbar {
           position: sticky;
           top: 0;
-          background-color: rgba(250, 246, 240, 0.96);
-          backdrop-filter: blur(12px);
-          border-bottom: 1px solid rgba(200, 155, 60, 0.35);
+          background-color: rgba(250, 246, 240, 0.94);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border-bottom: 1px solid rgba(200, 155, 60, 0.32);
+          box-shadow: 0 6px 24px rgba(35, 20, 14, 0.04);
           z-index: 1030;
         }
 
         .noel-nav-icon-btn {
-          width: 42px;
-          height: 42px;
-          border-radius: 10px;
+          width: 40px;
+          height: 40px;
+          border-radius: 999px;
           border: 1px solid rgba(35, 20, 14, 0.14);
-          background-color: #FFFFFF;
+          background-color: rgba(255, 255, 255, 0.9);
           color: var(--noel-mahogany);
           display: inline-flex;
           align-items: center;
@@ -688,27 +717,119 @@ export default function App() {
           border-color: var(--noel-mahogany);
         }
 
+        .noel-search-trigger {
+          height: 40px;
+          border-radius: 999px;
+          border: 1px solid rgba(35, 20, 14, 0.15);
+          background-color: rgba(255, 255, 255, 0.92);
+          color: var(--noel-mahogany-soft);
+          padding: 0 0.95rem;
+          font-size: 0.82rem;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          transition: all 0.2s ease;
+        }
+
+        .noel-search-trigger:hover,
+        .noel-search-trigger.active {
+          border-color: var(--noel-mahogany);
+          background-color: var(--noel-mahogany);
+          color: var(--noel-ivory);
+        }
+
         .noel-desktop-nav {
           display: flex;
           justify-content: center;
-          gap: clamp(0.25rem, 1.5vw, 1.25rem);
+          align-items: center;
+          gap: clamp(0.4rem, 1.8vw, 1.5rem);
           border-top: 1px solid rgba(200, 155, 60, 0.2);
+          padding-top: 0.15rem;
         }
 
         .noel-desktop-nav-link {
-          padding: 0.55rem 0.45rem;
+          position: relative;
+          padding: 0.62rem 0.45rem;
           border: 0;
           background: transparent;
           color: var(--noel-mahogany-soft);
-          font-size: 0.82rem;
+          font-size: 0.81rem;
           font-weight: 600;
+          letter-spacing: 0.03em;
           white-space: nowrap;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
           transition: color 0.2s ease;
+        }
+
+        .noel-desktop-nav-link::after {
+          content: "";
+          position: absolute;
+          left: 0.35rem;
+          right: 0.35rem;
+          bottom: 0;
+          height: 2px;
+          border-radius: 2px;
+          background: linear-gradient(90deg, var(--noel-crimson), var(--noel-gold));
+          transform: scaleX(0);
+          transform-origin: center;
+          transition: transform 0.22s ease;
         }
 
         .noel-desktop-nav-link:hover,
         .noel-desktop-nav-link.active {
           color: var(--noel-crimson);
+        }
+
+        .noel-desktop-nav-link:hover::after,
+        .noel-desktop-nav-link.active::after {
+          transform: scaleX(1);
+        }
+
+        .noel-nav-new-pill {
+          font-size: 0.58rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          padding: 0.14rem 0.42rem;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #23140E 0%, #4A2B1D 100%);
+          color: var(--noel-gold-light);
+          border: 1px solid rgba(200, 155, 60, 0.55);
+        }
+
+        .noel-mobile-cat-rail {
+          display: flex;
+          gap: 0.45rem;
+          overflow-x: auto;
+          padding: 0.45rem 0.25rem 0.55rem;
+          border-top: 1px solid rgba(200, 155, 60, 0.18);
+          scrollbar-width: none;
+        }
+
+        .noel-mobile-cat-rail::-webkit-scrollbar {
+          display: none;
+        }
+
+        .noel-mobile-cat-pill {
+          flex: 0 0 auto;
+          border: 1px solid rgba(35, 20, 14, 0.14);
+          background-color: #FFFFFF;
+          color: var(--noel-mahogany);
+          border-radius: 999px;
+          padding: 0.32rem 0.8rem;
+          font-size: 0.76rem;
+          font-weight: 600;
+          white-space: nowrap;
+          transition: all 0.2s ease;
+        }
+
+        .noel-mobile-cat-pill.active {
+          background-color: var(--noel-crimson);
+          border-color: var(--noel-crimson);
+          color: #FFFFFF;
         }
 
         .noel-brand-headline {
@@ -724,40 +845,71 @@ export default function App() {
         .noel-brand-main {
           font-family: 'Playfair Display', Georgia, serif;
           font-weight: 700;
-          letter-spacing: 0.18em;
-          font-size: clamp(1.1rem, 2.3vw, 1.65rem);
+          letter-spacing: 0.2em;
+          font-size: clamp(1.12rem, 2.3vw, 1.68rem);
         }
 
         .noel-brand-sub {
-          font-size: 0.62rem;
+          font-size: 0.58rem;
           letter-spacing: 0.28em;
           text-transform: uppercase;
           color: var(--noel-gold);
           font-weight: 700;
-          margin-top: 4px;
+          margin-top: 5px;
+        }
+
+        .noel-upload-nav-btn {
+          background-color: transparent;
+          color: var(--noel-mahogany);
+          border: 1px solid rgba(200, 155, 60, 0.65);
+          border-radius: 999px;
+          padding: 0.42rem 0.85rem;
+          font-size: 0.8rem;
+          font-weight: 600;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.38rem;
+          transition: all 0.2s ease;
+        }
+
+        .noel-upload-nav-btn:hover {
+          background-color: rgba(200, 155, 60, 0.14);
+          border-color: var(--noel-gold);
         }
 
         .noel-login-btn {
-          background-color: var(--noel-crimson);
+          background: linear-gradient(135deg, var(--noel-crimson) 0%, var(--noel-crimson-dark) 100%);
           color: #FFFFFF;
           border: 1px solid var(--noel-crimson);
-          border-radius: 10px;
-          padding: 0.45rem 0.95rem;
-          font-size: 0.85rem;
+          border-radius: 999px;
+          padding: 0.42rem 0.95rem;
+          font-size: 0.81rem;
           font-weight: 600;
+          transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .noel-login-btn:hover {
+          box-shadow: 0 6px 16px rgba(139, 30, 36, 0.24);
+          transform: translateY(-1px);
         }
 
         .noel-profile-btn {
           background-color: #FFFFFF;
           color: var(--noel-mahogany);
           border: 1px solid rgba(200, 155, 60, 0.55);
-          border-radius: 10px;
-          padding: 0.42rem 0.75rem;
-          font-size: 0.85rem;
+          border-radius: 999px;
+          padding: 0.36rem 0.72rem;
+          font-size: 0.81rem;
           font-weight: 600;
           display: inline-flex;
           align-items: center;
-          gap: 0.45rem;
+          gap: 0.42rem;
+          transition: all 0.2s ease;
+        }
+
+        .noel-profile-btn:hover {
+          border-color: var(--noel-mahogany);
+          background-color: var(--noel-ivory);
         }
 
         .noel-search-drawer {
@@ -920,13 +1072,33 @@ export default function App() {
       `}</style>
 
       {/* =====================================================================
+          0. TOP EDITORIAL ANNOUNCEMENT RIBBON
+      ====================================================================== */}
+      <div className="noel-promo-strip py-1 px-3 text-center">
+        <div className="container-fluid d-flex flex-wrap align-items-center justify-content-center gap-2">
+          <span>
+            <i className="bi bi-stars me-1 text-warning" />
+            New Year&apos;s Eve Foil &amp; Disco Suites Now Live
+          </span>
+          <span className="opacity-50 d-none d-sm-inline">•</span>
+          <button
+            type="button"
+            onClick={() => handleSelectCategory("Holiday")}
+            className="noel-promo-link"
+          >
+            Explore Holiday &amp; NYE →
+          </button>
+        </div>
+      </div>
+
+      {/* =====================================================================
           1. STICKY TOP NAVBAR (Accessible on both Home & Category Pages)
       ====================================================================== */}
       <header className="noel-navbar sticky-top">
-        <div className="container-fluid px-3 px-lg-5 py-2">
-          <div className="row align-items-center g-0">
+        <div className="container-fluid px-3 px-lg-5 pt-2">
+          <div className="row align-items-center g-0 pb-2">
             {/* LEFT SECTION */}
-            <div className="col-4 d-flex align-items-center gap-2 gap-sm-3">
+            <div className="col-4 d-flex align-items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -940,7 +1112,7 @@ export default function App() {
                 className={`noel-nav-icon-btn d-lg-none ${drawerOpen ? "active" : ""}`}
               >
                 <i
-                  className={`bi ${drawerOpen ? "bi-x-lg" : "bi-list"} fs-4`}
+                  className={`bi ${drawerOpen ? "bi-x-lg" : "bi-list"} fs-5`}
                 />
               </button>
 
@@ -949,11 +1121,14 @@ export default function App() {
                 onClick={handleToggleSearch}
                 aria-label="Search invitations and greeting cards"
                 aria-expanded={searchOpen}
-                className={`noel-nav-icon-btn ${searchOpen ? "active" : ""}`}
+                className={`noel-search-trigger ${searchOpen ? "active" : ""}`}
               >
                 <i
-                  className={`bi ${searchOpen ? "bi-x-lg" : "bi-search"} fs-5`}
+                  className={`bi ${searchOpen ? "bi-x-lg" : "bi-search"}`}
                 />
+                <span className="d-none d-md-inline">
+                  {searchOpen ? "Close" : "Search suites"}
+                </span>
               </button>
 
               {openedCategory && (
@@ -963,7 +1138,7 @@ export default function App() {
                     setOpenedCategory(null);
                     setActiveCategory("Christmas Party");
                   }}
-                  className="btn btn-sm rounded-pill d-none d-sm-inline-flex align-items-center gap-1"
+                  className="btn btn-sm rounded-pill d-none d-xl-inline-flex align-items-center gap-1"
                   style={{
                     border: "1px solid rgba(200, 155, 60, 0.6)",
                     backgroundColor: "#FFFFFF",
@@ -972,7 +1147,7 @@ export default function App() {
                   }}
                 >
                   <i className="bi bi-arrow-left" />
-                  <span>Home</span>
+                  <span>All Collections</span>
                 </button>
               )}
             </div>
@@ -989,39 +1164,52 @@ export default function App() {
                 aria-label="NOEL & CO. Home"
               >
                 <span className="noel-brand-main">NOEL &amp; CO.</span>
-                <span className="noel-brand-sub">Invitations &amp; Cards</span>
+                <span className="noel-brand-sub">
+                  ✦ Stationery Atelier ✦
+                </span>
               </a>
             </div>
 
-            {/* RIGHT SECTION: Login + Profile */}
-            <div className="col-4 d-flex align-items-center justify-content-end gap-2 gap-sm-3">
+            {/* RIGHT SECTION: Upload + Login + Profile */}
+            <div className="col-4 d-flex align-items-center justify-content-end gap-2">
+              <button
+                type="button"
+                onClick={() => setUploadModalOpen(true)}
+                className="noel-upload-nav-btn d-none d-xl-inline-flex"
+              >
+                <i className="bi bi-upload" />
+                <span>Upload</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setLoginModalOpen(true)}
                 className="noel-login-btn"
               >
-                <i className="bi bi-box-arrow-in-right me-1" />
-                <span>{user ? "Switch Account" : "Login"}</span>
+                <i className="bi bi-box-arrow-in-right me-1 d-none d-sm-inline" />
+                <span>{user ? "Switch" : "Login"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setProfileModalOpen(true)}
                 aria-label="Open profile details"
-                className="noel-profile-btn position-relative"
+                className="noel-profile-btn"
               >
                 <i
-                  className="bi bi-person-circle fs-5"
+                  className="bi bi-person-circle fs-6"
                   style={{ color: "#8B1E24" }}
                 />
                 <span className="d-none d-md-inline">
                   {user ? user.name.split(" ")[0] : "Profile"}
                 </span>
                 <span
-                  className="position-absolute top-0 start-100 translate-middle badge rounded-pill"
+                  className="badge rounded-pill"
                   style={{
                     backgroundColor: user ? "#198754" : "#C89B3C",
-                    fontSize: "0.62rem",
+                    color: user ? "#FFFFFF" : "#23140E",
+                    fontSize: "0.64rem",
+                    fontWeight: 700,
                   }}
                 >
                   {user ? userUnlockedList.length : "Guest"}
@@ -1034,25 +1222,84 @@ export default function App() {
             className="noel-desktop-nav d-none d-lg-flex"
             aria-label="Main categories"
           >
+            <button
+              type="button"
+              onClick={() => {
+                setOpenedCategory(null);
+                setActiveCategory("Christmas Party");
+                handleScrollToTop();
+              }}
+              className={`noel-desktop-nav-link ${!openedCategory ? "active" : ""}`}
+            >
+              Home
+            </button>
+
             {[
-              "Holiday",
-              "Kids' Bday",
-              "Adult Bday",
-              "Wedding",
-              "Baby",
-              "Parties",
-              "Greeting Card",
-            ].map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => handleSelectCategory(category)}
-                className={`noel-desktop-nav-link ${activeCategory === category ? "active" : ""}`}
-              >
-                {category}
-              </button>
-            ))}
+              { id: "Holiday", label: "Holiday & NYE", isNew: true },
+              { id: "Kids' Bday", label: "Kids' Bday" },
+              { id: "Adult Bday", label: "Adult Bday" },
+              { id: "Wedding", label: "Wedding" },
+              { id: "Baby", label: "Baby" },
+              { id: "Parties", label: "Parties" },
+              { id: "Greeting Card", label: "Greeting Cards" },
+            ].map((item) => {
+              const isActive =
+                openedCategory === item.id ||
+                (!openedCategory && activeCategory === item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(item.id)}
+                  className={`noel-desktop-nav-link ${isActive ? "active" : ""}`}
+                >
+                  <span>{item.label}</span>
+                  {item.isNew && (
+                    <span className="noel-nav-new-pill">New</span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
+
+          {/* MOBILE / TABLET QUICK CATEGORY RAIL */}
+          <div
+            className="noel-mobile-cat-rail d-lg-none"
+            aria-label="Quick category links"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setOpenedCategory(null);
+                setActiveCategory("Christmas Party");
+              }}
+              className={`noel-mobile-cat-pill ${!openedCategory ? "active" : ""}`}
+            >
+              Home
+            </button>
+            {[
+              { id: "Holiday", label: "Holiday & NYE" },
+              { id: "Kids' Bday", label: "Kids' Bday" },
+              { id: "Adult Bday", label: "Adult Bday" },
+              { id: "Wedding", label: "Wedding" },
+              { id: "Parties", label: "Parties" },
+              { id: "Greeting Card", label: "Greeting Cards" },
+            ].map((item) => {
+              const isActive =
+                openedCategory === item.id ||
+                (!openedCategory && activeCategory === item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectCategory(item.id)}
+                  className={`noel-mobile-cat-pill ${isActive ? "active" : ""}`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* EXPANDABLE SEARCH PANEL */}
