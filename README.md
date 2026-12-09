@@ -18,3 +18,5 @@ The API listens on `127.0.0.1:3001`, and Vite proxies `/api` requests to it. Cus
 - `DELETE /api/designs/:slotId` clears a custom slot.
 
 The API is intended for local development and has no user authentication. Do not expose it publicly until authentication and authorization have been added.
+
+[![Architecture diagram of mohan-k-03/paperlesspost](https://gitdiagram.com/mohan-k-03/paperlesspost/diagram.png)](https://gitdiagram.com/mohan-k-03/paperlesspost?utm_source=readme&utm_medium=picture)
