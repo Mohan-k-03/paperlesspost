@@ -1,33 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Noel & Co. Stationery Emblem">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Noel &amp; Co. Stationery Atelier Symbol">
   <defs>
     <linearGradient id="ncGold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F6E5AD"/>
+      <stop offset="0%" stop-color="#F5E1A4"/>
       <stop offset="50%" stop-color="#C89B3C"/>
-      <stop offset="100%" stop-color="#8C671E"/>
+      <stop offset="100%" stop-color="#9A7223"/>
     </linearGradient>
-    <linearGradient id="ncWax" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#A6262E"/>
-      <stop offset="100%" stop-color="#6B1318"/>
-    </linearGradient>
+    <radialGradient id="ncWax" cx="42%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#A82931"/>
+      <stop offset="70%" stop-color="#8B1E24"/>
+      <stop offset="100%" stop-color="#5E1116"/>
+    </radialGradient>
   </defs>
 
-  <!-- Outer Heritage Medallion -->
-  <circle cx="64" cy="64" r="60" fill="#23140E" stroke="url(#ncGold)" stroke-width="3.5"/>
-  <circle cx="64" cy="64" r="53" fill="none" stroke="url(#ncGold)" stroke-width="1" stroke-opacity="0.5"/>
+  <!-- Deep Mahogany Crest Base -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#23140E"/>
+  <rect x="11" y="11" width="106" height="106" rx="23" fill="none" stroke="url(#ncGold)" stroke-width="2.5"/>
+  <rect x="17" y="17" width="94" height="94" rx="18" fill="none" stroke="#E6C77E" stroke-width="1" stroke-opacity="0.35"/>
 
-  <!-- Open Envelope Silhouette -->
-  <path d="M 30 48 L 64 26 L 98 48 L 98 90 C 98 93.5 95.5 96 92 96 L 36 96 C 32.5 96 30 93.5 30 90 Z" fill="#180D09" stroke="url(#ncGold)" stroke-width="2"/>
+  <!-- Subtle Envelope Geometry -->
+  <rect x="26" y="42" width="76" height="52" rx="7" fill="#FAF6F0" fill-opacity="0.06" stroke="url(#ncGold)" stroke-width="2.6"/>
+  <path d="M 27 45 L 64 71 L 101 45" fill="none" stroke="url(#ncGold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 27 91 L 51 67 M 101 91 L 77 67" fill="none" stroke="#E6C77E" stroke-width="1.8" stroke-opacity="0.55" stroke-linecap="round"/>
 
-  <!-- Peeking Ivory Invitation Card -->
-  <rect x="38" y="34" width="52" height="44" rx="4" fill="#FAF6F0" stroke="url(#ncGold)" stroke-width="1.6"/>
-  <!-- 4-Point Atelier Sparkle on Card -->
-  <path d="M 64 41 Q 66.5 48.5 74 51 Q 66.5 53.5 64 61 Q 61.5 53.5 54 51 Q 61.5 48.5 64 41 Z" fill="url(#ncGold)"/>
+  <!-- Top Sparkle Crest -->
+  <path d="M 64 21 Q 66.5 27.5 73 30 Q 66.5 32.5 64 39 Q 61.5 32.5 55 30 Q 61.5 27.5 64 21 Z" fill="url(#ncGold)"/>
 
-  <!-- Envelope Front Pocket Fold -->
-  <path d="M 30 52 L 64 74 L 98 52 L 98 90 C 98 93.5 95.5 96 92 96 L 36 96 C 32.5 96 30 93.5 30 90 Z" fill="#2D1A12" stroke="url(#ncGold)" stroke-width="1.8" stroke-linejoin="round"/>
-
-  <!-- Crimson & Gold Wax Seal Crest -->
-  <circle cx="64" cy="76" r="14.5" fill="url(#ncWax)" stroke="url(#ncGold)" stroke-width="2.2"/>
-  <circle cx="64" cy="76" r="10.5" fill="none" stroke="#F6E5AD" stroke-width="0.9" stroke-opacity="0.7"/>
-  <text x="64" y="79.5" text-anchor="middle" fill="#FAF6F0" font-family="Georgia, serif" font-size="9.5" font-weight="700" letter-spacing="0.6">N&amp;C</text>
+  <!-- Crimson Wax Seal Monogram -->
+  <circle cx="64" cy="70" r="19" fill="url(#ncWax)" stroke="url(#ncGold)" stroke-width="2.2"/>
+  <circle cx="64" cy="70" r="15" fill="none" stroke="#F5E1A4" stroke-width="0.9" stroke-opacity="0.55"/>
+  <text x="64" y="75" text-anchor="middle" fill="#FAF6F0" font-family="Georgia, 'Times New Roman', serif" font-size="13.5" font-weight="700" letter-spacing="0.6">N&amp;C</text>
 </svg>

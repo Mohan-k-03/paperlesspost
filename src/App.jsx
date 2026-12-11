@@ -5,7 +5,6 @@ import {
   KidsBirthdayPage,
   WeddingPage,
 } from "./adult_bday.jsx";
-import NoelSymbol from "./NoelSymbol.jsx";
 
 const MENU_CATEGORIES = [
   {
@@ -837,10 +836,25 @@ export default function App() {
           color: var(--noel-mahogany);
           text-decoration: none;
           display: inline-flex;
-          flex-direction: column;
           align-items: center;
+          justify-content: center;
+          gap: 0.62rem;
           line-height: 1;
           cursor: pointer;
+        }
+
+        .noel-brand-mark {
+          width: 34px;
+          height: 34px;
+          flex-shrink: 0;
+          border-radius: 9px;
+          box-shadow: 0 3px 10px rgba(35, 20, 14, 0.16);
+        }
+
+        .noel-brand-text {
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
         }
 
         .noel-brand-main {
@@ -1161,11 +1175,15 @@ export default function App() {
                   handleScrollToTop(e);
                   if (openedCategory) setOpenedCategory(null);
                 }}
-                className="noel-brand-headline flex-row gap-2 justify-content-center"
+                className="noel-brand-headline"
                 aria-label="NOEL & CO. Home"
               >
-                <NoelSymbol size={36} className="flex-shrink-0" />
-                <span className="d-inline-flex flex-column align-items-start text-start">
+                <img
+                  src="/noel-symbol.svg"
+                  alt=""
+                  className="noel-brand-mark d-none d-sm-inline-block"
+                />
+                <span className="noel-brand-text">
                   <span className="noel-brand-main">NOEL &amp; CO.</span>
                   <span className="noel-brand-sub">
                     ✦ Stationery Atelier ✦
