@@ -3753,6 +3753,7 @@ function mapServerDesignToTemplate(record, index = 0) {
 function CategoryTemplatesPage({
   category = "all",
   user: externalUser,
+  hideFooter = false,
   onRequireLogin: externalOnRequireLogin,
   onPurchasesChanged,
 }) {
@@ -4160,12 +4161,14 @@ function CategoryTemplatesPage({
         </div>
       </main>
 
-      <footer className="container pb-5 pt-3 text-center">
-        <div className="mx-auto mb-3 nc-footer-rule" />
-        <p className="mb-0 nc-micro-label" style={{ color: "#4A5D58" }}>
-          NOEL &amp; CO. &bull; Static Asset + Live Envelope Atelier
-        </p>
-      </footer>
+      {!hideFooter && (
+        <footer className="container pb-5 pt-3 text-center">
+          <div className="mx-auto mb-3 nc-footer-rule" />
+          <p className="mb-0 nc-micro-label" style={{ color: "#4A5D58" }}>
+            NOEL &amp; CO. &bull; Static Asset + Live Envelope Atelier
+          </p>
+        </footer>
+      )}
 
       {/* Modals */}
       <AddAssetTemplateModal

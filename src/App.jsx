@@ -454,6 +454,15 @@ export default function App() {
 
   // Custom Upload & Greeting Card Preview States
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [infoModalTab, setInfoModalTab] = useState(null);
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    email: "",
+    subject: "General Inquiry",
+    message: "",
+  });
+  const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [appliedRole, setAppliedRole] = useState("");
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState(null);
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [selectedGreetingTab, setSelectedGreetingTab] =
@@ -500,6 +509,7 @@ export default function App() {
         setLoginModalOpen(false);
         setProfileModalOpen(false);
         setUploadModalOpen(false);
+        setInfoModalTab(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -1084,6 +1094,45 @@ export default function App() {
           color: var(--noel-crimson);
           font-weight: 600;
         }
+
+        .noel-site-footer {
+          background: linear-gradient(180deg, #23140E 0%, #170C08 100%);
+          color: #EFE6D5;
+          border-top: 2px solid rgba(200, 155, 60, 0.45);
+        }
+
+        .noel-footer-heading {
+          font-size: 0.72rem;
+          font-weight: 700;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+          color: var(--noel-gold-light);
+          margin-bottom: 0.9rem;
+        }
+
+        .noel-footer-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          border: 0;
+          background: transparent;
+          padding: 0.22rem 0;
+          color: rgba(250, 246, 240, 0.78);
+          font-size: 0.87rem;
+          text-align: left;
+          transition: color 0.18s ease, transform 0.18s ease;
+        }
+
+        .noel-footer-link:hover {
+          color: var(--noel-gold-light);
+          transform: translateX(3px);
+        }
+
+        .noel-footer-bottom {
+          border-top: 1px solid rgba(200, 155, 60, 0.22);
+          color: rgba(250, 246, 240, 0.62);
+          font-size: 0.78rem;
+        }
       `}</style>
 
       {/* =====================================================================
@@ -1414,6 +1463,7 @@ export default function App() {
           {CategoryPage ? (
             <CategoryPage
               user={user}
+              hideFooter
               onRequireLogin={(template, openPaymentModal) => {
                 setPendingCheckoutAction({ template, openPaymentModal });
                 setLoginModalOpen(true);
@@ -1756,6 +1806,275 @@ export default function App() {
           </section>
         </main>
       )}
+
+      {/* =====================================================================
+          2B. EDITORIAL SITE FOOTER
+      ====================================================================== */}
+      <footer className="noel-site-footer pt-5 pb-4 mt-4">
+        <div className="container-fluid px-3 px-lg-5">
+          <div className="row g-4 pb-4">
+            <div className="col-12 col-lg-3">
+              <div className="d-flex align-items-center gap-3 mb-3">
+                <img
+                  src="/noel-symbol.svg"
+                  alt="Noel & Co. emblem"
+                  style={{
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(200, 155, 60, 0.45)",
+                  }}
+                />
+                <div>
+                  <div
+                    className="font-serif-editorial fw-bold"
+                    style={{
+                      letterSpacing: "0.18em",
+                      fontSize: "1.15rem",
+                      color: "#FAF6F0",
+                    }}
+                  >
+                    NOEL &amp; CO.
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "0.62rem",
+                      letterSpacing: "0.24em",
+                      textTransform: "uppercase",
+                      color: "#E6C77E",
+                      fontWeight: 700,
+                    }}
+                  >
+                    Stationery Atelier
+                  </div>
+                </div>
+              </div>
+
+              <p
+                className="mb-3"
+                style={{
+                  color: "rgba(250, 246, 240, 0.72)",
+                  fontSize: "0.86rem",
+                  maxWidth: "32ch",
+                  lineHeight: 1.6,
+                }}
+              >
+                Bespoke digital stationery with living 3D envelope reveals,
+                customizable typography, and print-ready 1080×1440 PNG suites.
+              </p>
+
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleScrollToTop}
+                  className="btn btn-sm rounded-pill px-3 py-1"
+                  style={{
+                    border: "1px solid rgba(200, 155, 60, 0.5)",
+                    color: "#E6C77E",
+                    backgroundColor: "rgba(255, 255, 255, 0.04)",
+                    fontSize: "0.78rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  <i className="bi bi-arrow-up me-1" />
+                  Back to Top
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactSubmitted(false);
+                    setInfoModalTab("contact");
+                  }}
+                  aria-label="Email Noel & Co."
+                  className="btn btn-sm rounded-circle"
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    border: "1px solid rgba(200, 155, 60, 0.45)",
+                    color: "#FAF6F0",
+                    backgroundColor: "rgba(255, 255, 255, 0.04)",
+                  }}
+                >
+                  <i className="bi bi-envelope" />
+                </button>
+              </div>
+            </div>
+
+            <div className="col-6 col-md-3 col-lg-2">
+              <h6 className="noel-footer-heading">Invitations</h6>
+              <div className="d-flex flex-column align-items-start">
+                {[
+                  { id: "Holiday", label: "Holiday & NYE" },
+                  { id: "Kids' Bday", label: "Kids' Bday" },
+                  { id: "Adult Bday", label: "Adult Bday" },
+                  { id: "Wedding", label: "Wedding Suites" },
+                  { id: "Baby", label: "Baby Showers" },
+                  { id: "Parties", label: "Parties & Galas" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      handleSelectCategory(item.id);
+                      handleScrollToTop();
+                    }}
+                    className="noel-footer-link"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="col-6 col-md-3 col-lg-2">
+              <h6 className="noel-footer-heading">Cards &amp; Studio</h6>
+              <div className="d-flex flex-column align-items-start">
+                {[
+                  "Christmas Card",
+                  "Holiday Card",
+                  "New Year Card",
+                  "Thanksgiving",
+                ].map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      handleSelectCategory(label);
+                      handleScrollToTop();
+                    }}
+                    className="noel-footer-link"
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setUploadModalOpen(true)}
+                  className="noel-footer-link"
+                >
+                  <i className="bi bi-cloud-arrow-up" />
+                  <span>Upload Your Own</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="col-6 col-md-3 col-lg-2">
+              <h6 className="noel-footer-heading">Company</h6>
+              <div className="d-flex flex-column align-items-start">
+                {[
+                  { id: "about", label: "About Us" },
+                  { id: "contact", label: "Contact Us" },
+                  { id: "careers", label: "Careers" },
+                  { id: "press", label: "Artists & Press" },
+                  { id: "faq", label: "Help & FAQ" },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setContactSubmitted(false);
+                      setAppliedRole("");
+                      setInfoModalTab(item.id);
+                    }}
+                    className="noel-footer-link"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="col-6 col-md-3 col-lg-3">
+              <h6 className="noel-footer-heading">Member &amp; Legal</h6>
+              <div className="d-flex flex-column align-items-start mb-3">
+                <button
+                  type="button"
+                  onClick={() => setLoginModalOpen(true)}
+                  className="noel-footer-link"
+                >
+                  <i className="bi bi-box-arrow-in-right" />
+                  <span>{user ? "Switch Account" : "Member Sign In"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(true)}
+                  className="noel-footer-link"
+                >
+                  <i className="bi bi-person-circle" />
+                  <span>
+                    Profile &amp; Unlocked ({user ? userUnlockedList.length : 0})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModalTab("privacy")}
+                  className="noel-footer-link"
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModalTab("terms")}
+                  className="noel-footer-link"
+                >
+                  Terms of Service
+                </button>
+              </div>
+
+              <div
+                className="p-3 rounded-3"
+                style={{
+                  backgroundColor: "rgba(255, 255, 255, 0.04)",
+                  border: "1px solid rgba(200, 155, 60, 0.25)",
+                  fontSize: "0.78rem",
+                  color: "rgba(250, 246, 240, 0.78)",
+                }}
+              >
+                <div className="fw-semibold text-warning mb-1">
+                  Export Quality
+                </div>
+                1080 × 1440 px PNG • Custom Wax Seals &amp; Envelope Liners
+              </div>
+            </div>
+          </div>
+
+          <div className="noel-footer-bottom pt-3 d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+            <span>
+              &copy; {new Date().getFullYear()} Noel &amp; Co. Stationery Atelier.
+              All rights reserved.
+            </span>
+            <div className="d-flex flex-wrap align-items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setInfoModalTab("faq")}
+                className="noel-footer-link"
+                style={{ fontSize: "0.78rem" }}
+              >
+                FAQ
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoModalTab("privacy")}
+                className="noel-footer-link"
+                style={{ fontSize: "0.78rem" }}
+              >
+                Privacy
+              </button>
+              <button
+                type="button"
+                onClick={() => setInfoModalTab("terms")}
+                className="noel-footer-link"
+                style={{ fontSize: "0.78rem" }}
+              >
+                Terms
+              </button>
+              <span style={{ color: "#E6C77E" }}>
+                ✦ Crafted with Crimson Wax &amp; Champagne Gold
+              </span>
+            </div>
+          </div>
+        </div>
+      </footer>
 
       {/* =====================================================================
           3. GLOBAL DRAWERS & MODALS (Rendered on top of BOTH Home & Categories)
@@ -2201,6 +2520,419 @@ export default function App() {
                   >
                     Done
                   </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* COMPANY, CONTACT, CAREERS & LEGAL MODAL */}
+      {infoModalTab && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            onClick={() => setInfoModalTab(null)}
+            style={{ zIndex: 1090 }}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="modal fade show d-block"
+            style={{ zIndex: 1095 }}
+            onClick={() => setInfoModalTab(null)}
+          >
+            <div
+              className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="modal-content border-0 shadow-lg"
+                style={{ backgroundColor: "#FAF6F0", borderRadius: "18px" }}
+              >
+                <div className="modal-header border-bottom">
+                  <div>
+                    <span
+                      className="text-uppercase fw-bold d-block"
+                      style={{ fontSize: "0.68rem", color: "#8B1E24" }}
+                    >
+                      Noel &amp; Co. Stationery Atelier
+                    </span>
+                    <h5 className="modal-title font-serif-editorial fw-bold mb-0">
+                      {infoModalTab === "about" && "About Noel & Co."}
+                      {infoModalTab === "contact" && "Contact Our Studio"}
+                      {infoModalTab === "careers" && "Careers at the Atelier"}
+                      {infoModalTab === "press" && "Artists & Press"}
+                      {infoModalTab === "faq" && "Help & Frequently Asked Questions"}
+                      {infoModalTab === "privacy" && "Privacy Policy"}
+                      {infoModalTab === "terms" && "Terms of Service"}
+                    </h5>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-close shadow-none"
+                    onClick={() => setInfoModalTab(null)}
+                  />
+                </div>
+
+                <div className="px-4 pt-3 pb-2 border-bottom bg-white d-flex flex-wrap gap-2">
+                  {[
+                    { id: "about", label: "About Us" },
+                    { id: "contact", label: "Contact" },
+                    { id: "careers", label: "Careers" },
+                    { id: "press", label: "Artists & Press" },
+                    { id: "faq", label: "Help & FAQ" },
+                    { id: "privacy", label: "Privacy" },
+                    { id: "terms", label: "Terms" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setInfoModalTab(tab.id)}
+                      className="btn btn-sm rounded-pill px-3"
+                      style={{
+                        backgroundColor:
+                          infoModalTab === tab.id ? "#23140E" : "#FAF6F0",
+                        color:
+                          infoModalTab === tab.id ? "#FAF6F0" : "#23140E",
+                        border: "1px solid rgba(200, 155, 60, 0.45)",
+                        fontSize: "0.78rem",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="modal-body p-4">
+                  {infoModalTab === "about" && (
+                    <div>
+                      <p className="lead font-serif-editorial mb-3">
+                        Crafted for hosts who love the tactility of fine paper
+                        with the speed of modern digital design.
+                      </p>
+                      <p className="text-muted">
+                        Noel &amp; Co. pairs bespoke 1080×1440 stationery artwork
+                        with interactive 3D envelope reveals, custom wax seals,
+                        and live typography editing. Every suite—from New
+                        Year&apos;s Eve foil cards to milestone birthdays and
+                        cameo wedding invitations—can be customized in seconds
+                        and exported cleanly as high-resolution PNG files.
+                      </p>
+                      <div className="row g-3 mt-2">
+                        <div className="col-sm-4">
+                          <div className="p-3 bg-white rounded-3 border h-100">
+                            <div className="fw-bold text-dark mb-1">
+                              3D Envelope Reveals
+                            </div>
+                            <div className="small text-muted">
+                              Interactive liners, wax seals, and cardstock tones.
+                            </div>
+                          </div>
+                        </div>
+                        <div className="col-sm-4">
+                          <div className="p-3 bg-white rounded-3 border h-100">
+                            <div className="fw-bold text-dark mb-1">
+                              Print &amp; Digital Ready
+                            </div>
+                            <div className="small text-muted">
+                              Export crisp 1080×1440 PNG invitations anytime.
+                            </div>
+                          </div>
+                        </div>
+                        <div className="col-sm-4">
+                          <div className="p-3 bg-white rounded-3 border h-100">
+                            <div className="fw-bold text-dark mb-1">
+                              Creator Friendly
+                            </div>
+                            <div className="small text-muted">
+                              Upload custom artwork and save templates online.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {infoModalTab === "contact" && (
+                    <div className="row g-4">
+                      <div className="col-md-5">
+                        <div className="p-3 bg-white rounded-3 border h-100">
+                          <h6 className="fw-bold mb-3">Studio Concierge</h6>
+                          <p className="small text-muted mb-2">
+                            <i className="bi bi-envelope me-2 text-danger" />
+                            hello@noelandco.com
+                          </p>
+                          <p className="small text-muted mb-2">
+                            <i className="bi bi-megaphone me-2 text-danger" />
+                            press@noelandco.com
+                          </p>
+                          <p className="small text-muted mb-2">
+                            <i className="bi bi-geo-alt me-2 text-danger" />
+                            14 Mercer Street, Suite 4B, New York
+                          </p>
+                          <p className="small text-muted mb-0">
+                            <i className="bi bi-clock me-2 text-danger" />
+                            Mon–Fri • 9:00 AM – 6:00 PM EST
+                          </p>
+                        </div>
+                      </div>
+                      <div className="col-md-7">
+                        {contactSubmitted ? (
+                          <div className="alert alert-success mb-0">
+                            <h6 className="fw-bold mb-1">
+                              Message Received
+                            </h6>
+                            <p className="small mb-2">
+                              Thank you, {contactForm.name || "friend"}! Our
+                              stationery concierge will reply to{" "}
+                              <strong>{contactForm.email}</strong> shortly.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setContactSubmitted(false);
+                                setContactForm({
+                                  name: "",
+                                  email: "",
+                                  subject: "General Inquiry",
+                                  message: "",
+                                });
+                              }}
+                              className="btn btn-sm btn-outline-success"
+                            >
+                              Send another note
+                            </button>
+                          </div>
+                        ) : (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (
+                                !contactForm.email.trim() ||
+                                !contactForm.message.trim()
+                              ) {
+                                return;
+                              }
+                              setContactSubmitted(true);
+                            }}
+                          >
+                            <div className="row g-2 mb-2">
+                              <div className="col-sm-6">
+                                <input
+                                  type="text"
+                                  placeholder="Your Name"
+                                  value={contactForm.name}
+                                  onChange={(e) =>
+                                    setContactForm({
+                                      ...contactForm,
+                                      name: e.target.value,
+                                    })
+                                  }
+                                  className="form-control form-control-sm"
+                                  required
+                                />
+                              </div>
+                              <div className="col-sm-6">
+                                <input
+                                  type="email"
+                                  placeholder="Email Address *"
+                                  value={contactForm.email}
+                                  onChange={(e) =>
+                                    setContactForm({
+                                      ...contactForm,
+                                      email: e.target.value,
+                                    })
+                                  }
+                                  className="form-control form-control-sm"
+                                  required
+                                />
+                              </div>
+                            </div>
+                            <select
+                              value={contactForm.subject}
+                              onChange={(e) =>
+                                setContactForm({
+                                  ...contactForm,
+                                  subject: e.target.value,
+                                })
+                              }
+                              className="form-select form-select-sm mb-2"
+                            >
+                              <option>General Inquiry</option>
+                              <option>Custom Suite Request</option>
+                              <option>Artist Partnership</option>
+                              <option>Billing &amp; Downloads</option>
+                            </select>
+                            <textarea
+                              rows={3}
+                              placeholder="How can our atelier help? *"
+                              value={contactForm.message}
+                              onChange={(e) =>
+                                setContactForm({
+                                  ...contactForm,
+                                  message: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm mb-3"
+                              required
+                            />
+                            <button
+                              type="submit"
+                              className="btn btn-sm px-4 fw-semibold"
+                              style={{
+                                backgroundColor: "#8B1E24",
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              Send Message
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {infoModalTab === "careers" && (
+                    <div>
+                      <p className="text-muted mb-3">
+                        Join our small, design-obsessed team crafting editorial
+                        stationery, expressive typography, and interactive web
+                        experiences.
+                      </p>
+                      {appliedRole && (
+                        <div className="alert alert-success py-2 small">
+                          Application interest noted for{" "}
+                          <strong>{appliedRole}</strong>. Send your portfolio to{" "}
+                          <strong>careers@noelandco.com</strong>.
+                        </div>
+                      )}
+                      <div className="d-flex flex-column gap-2">
+                        {[
+                          {
+                            title: "Stationery Illustrator & Typographer",
+                            meta: "Full-time • Remote / New York",
+                          },
+                          {
+                            title: "Frontend Motion & React Engineer",
+                            meta: "Full-time • Remote",
+                          },
+                          {
+                            title: "Seasonal Collection Curator",
+                            meta: "Part-time • Contract",
+                          },
+                        ].map((role) => (
+                          <div
+                            key={role.title}
+                            className="p-3 bg-white rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2"
+                          >
+                            <div>
+                              <div className="fw-bold">{role.title}</div>
+                              <div className="small text-muted">
+                                {role.meta}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setAppliedRole(role.title)}
+                              className="btn btn-sm rounded-pill px-3"
+                              style={{
+                                backgroundColor: "#23140E",
+                                color: "#FAF6F0",
+                                fontWeight: 600,
+                              }}
+                            >
+                              Apply
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {infoModalTab === "press" && (
+                    <div>
+                      <h6 className="fw-bold">Independent Artists</h6>
+                      <p className="text-muted">
+                        We collaborate with independent illustrators,
+                        calligraphers, and printmakers to launch limited-edition
+                        invitation suites with transparent royalty sharing.
+                      </p>
+                      <h6 className="fw-bold mt-3">Press &amp; Editorial Kit</h6>
+                      <p className="text-muted mb-0">
+                        For feature interviews, high-resolution suite previews,
+                        or brand partnerships, reach our editorial desk at{" "}
+                        <strong>press@noelandco.com</strong>.
+                      </p>
+                    </div>
+                  )}
+
+                  {infoModalTab === "faq" && (
+                    <div className="d-flex flex-column gap-3">
+                      <div className="p-3 bg-white rounded-3 border">
+                        <div className="fw-bold mb-1">
+                          How do I upload my own design?
+                        </div>
+                        <div className="small text-muted">
+                          Open any invitation category (like Holiday &amp; NYE or
+                          Wedding), click <strong>Add Static Asset</strong>,
+                          upload your image or paste a URL, customize the
+                          overlay text, and click <strong>Publish to Grid</strong>.
+                        </div>
+                      </div>
+                      <div className="p-3 bg-white rounded-3 border">
+                        <div className="fw-bold mb-1">
+                          What format are downloaded cards?
+                        </div>
+                        <div className="small text-muted">
+                          Every invitation exports as a crisp 1080×1440 px PNG
+                          ready for messaging, email, or boutique printing.
+                        </div>
+                      </div>
+                      <div className="p-3 bg-white rounded-3 border">
+                        <div className="fw-bold mb-1">
+                          How do I persist designs online?
+                        </div>
+                        <div className="small text-muted">
+                          Connect your MongoDB Atlas URI in <code>.env</code> and
+                          run the API server so custom designs and unlocked
+                          templates sync automatically.
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {infoModalTab === "privacy" && (
+                    <div className="small text-muted">
+                      <p>
+                        Noel &amp; Co. respects your privacy. Account details,
+                        saved custom templates, and purchase records are used
+                        solely to render your personal stationery studio and
+                        unlocked downloads.
+                      </p>
+                      <p className="mb-0">
+                        Uploaded artwork remains yours; we never sell or share
+                        your event details or guest information with third-party
+                        advertisers.
+                      </p>
+                    </div>
+                  )}
+
+                  {infoModalTab === "terms" && (
+                    <div className="small text-muted">
+                      <p>
+                        Unlocked templates grant a personal, non-exclusive
+                        license to customize and download invitations for your
+                        events and celebrations.
+                      </p>
+                      <p className="mb-0">
+                        Custom uploaded illustrations remain the intellectual
+                        property of their respective creators. Commercial
+                        resale of template artwork is prohibited.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
