@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
+import customizeVideo from "./video/customize.mp4";
+import howToDoVideo from "./video/how_to_do.mp4";
+import movingTemplateVideo from "./video/moving_template.mp4";
+import movingTemplateVideo2 from "./video/moving_template_2.mp4";
 import {
   AdultBirthdayPage,
   HolidayPage,
@@ -244,6 +248,38 @@ const COLLECTION_CATALOG = {
     accentBg: "#8B1E24",
   },
 };
+
+const STUDIO_SHOWCASE_VIDEOS = [
+  
+  // {
+  //   id: "how-to-do",
+  //   step: "01",
+  //   title: "How to Create & Download",
+  //   subtitle: "Choose a suite, personalize every detail & export 1080×1440 PNG.",
+  //   src: howToDoVideo,
+  // },
+  {
+    id: "customize",
+    step: "01",
+    title: "Customize Your Invitation",
+    subtitle: "Edit headlines, ink colors, wax seals & envelope liners live.",
+    src: customizeVideo,
+  },
+  {
+    id: "moving-template",
+    step: "02",
+    title: "Moving Template Reveal",
+    subtitle: "Interactive 3D envelope motion brings every invitation to life.",
+    src: movingTemplateVideo,
+  },{
+    id: "moving-template",
+    step: "03",
+    title: "Moving Template Reveal",
+    subtitle: "Interactive 3D envelope motion brings every invitation to life.",
+    src: movingTemplateVideo2,
+  },
+  
+];
 
 const CANDLELIT_POSTER_URI = `data:image/svg+xml;utf8,${encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
@@ -1064,6 +1100,41 @@ export default function App() {
           box-shadow: 0 10px 30px rgba(35, 20, 14, 0.05);
         }
 
+        .noel-video-showcase-wrap {
+          background: linear-gradient(145deg, #FFFFFF 0%, #FAF3E6 100%);
+          border: 1px solid rgba(200, 155, 60, 0.42);
+          border-radius: 22px;
+          box-shadow: 0 14px 36px rgba(35, 20, 14, 0.07);
+        }
+
+        .noel-video-tile {
+          background-color: #FFFFFF;
+          border: 1px solid rgba(200, 155, 60, 0.35);
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 8px 22px rgba(35, 20, 14, 0.06);
+          transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .noel-video-tile:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 14px 30px rgba(35, 20, 14, 0.1);
+        }
+
+        .noel-video-frame {
+          position: relative;
+          aspect-ratio: 16 / 10;
+          background-color: #1A0E0A;
+          overflow: hidden;
+        }
+
+        .noel-video-frame video {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
+        }
+
         .noel-offcanvas {
           background-color: var(--noel-ivory);
           color: var(--noel-mahogany);
@@ -1800,6 +1871,95 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Atelier in Motion: 3 Infinite-Looping Video Showcase Container */}
+          <section className="pb-5">
+            <div className="container">
+              <div className="noel-video-showcase-wrap p-4 p-lg-5">
+                <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4">
+                  <div>
+                    <span
+                      className="text-uppercase fw-bold d-block"
+                      style={{
+                        fontSize: "0.72rem",
+                        letterSpacing: "0.16em",
+                        color: "#8B1E24",
+                      }}
+                    >
+                      Atelier in Motion
+                    </span>
+                    <h2
+                      className="font-serif-editorial fw-bold mb-1"
+                      style={{ color: "#23140E" }}
+                    >
+                      See How Noel &amp; Co. Works
+                    </h2>
+                    <p className="text-muted small mb-0">
+                      Watch live customization, quick walkthroughs, and animated
+                      envelope reveals looping continuously.
+                    </p>
+                  </div>
+                  <span
+                    className="badge rounded-pill px-3 py-2"
+                    style={{
+                      backgroundColor: "#23140E",
+                      color: "#E6C77E",
+                      border: "1px solid rgba(200, 155, 60, 0.55)",
+                      fontSize: "0.7rem",
+                      letterSpacing: "0.08em",
+                    }}
+                  >
+                    <i className="bi bi-arrow-repeat me-1" />
+                    CONTINUOUS STUDIO PREVIEW
+                  </span>
+                </div>
+
+                <div className="row g-4">
+                  {STUDIO_SHOWCASE_VIDEOS.map((video) => (
+                    <div key={video.id} className="col-12 col-md-4">
+                      <article className="noel-video-tile h-100 d-flex flex-column">
+                        <div className="noel-video-frame">
+                          <video
+                            src={video.src}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            preload="auto"
+                            aria-label={video.title}
+                          />
+                          <span
+                            className="position-absolute top-0 start-0 m-2 badge rounded-pill"
+                            style={{
+                              backgroundColor: "rgba(35, 20, 14, 0.84)",
+                              color: "#E6C77E",
+                              border: "1px solid rgba(200, 155, 60, 0.55)",
+                              fontSize: "0.66rem",
+                            }}
+                          >
+                            {video.step}
+                          </span>
+                        </div>
+                        <div className="p-3 p-lg-4 flex-grow-1 d-flex flex-column justify-content-between">
+                          <div>
+                            <h3
+                              className="font-serif-editorial fw-bold fs-5 mb-1"
+                              style={{ color: "#23140E" }}
+                            >
+                              {video.title}
+                            </h3>
+                            <p className="text-muted small mb-0">
+                              {video.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                      </article>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
