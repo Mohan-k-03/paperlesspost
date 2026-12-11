@@ -8,6 +8,7 @@ import {
   confirmTemplatePurchase,
 } from "./designApi.js";
 import { NEW_YEAR_INVITATION_TEMPLATES } from "./newYearDesigns.js";
+import NoelSymbol from "./NoelSymbol.jsx";
 import {
   Sparkles,
   Check,
@@ -4036,6 +4037,7 @@ function CategoryTemplatesPage({
       <header className="nc-studio-header">
         <div className="container py-5">
           <div className="d-flex flex-column align-items-center text-center mb-4">
+            <NoelSymbol size={44} className="mb-2" />
             <div className="d-flex align-items-center gap-3 mb-2">
               <span className="nc-gold-line-sm" />
               <span className="nc-atelier-overline">

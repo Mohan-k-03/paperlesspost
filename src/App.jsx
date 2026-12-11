@@ -5,6 +5,7 @@ import {
   KidsBirthdayPage,
   WeddingPage,
 } from "./adult_bday.jsx";
+import NoelSymbol from "./NoelSymbol.jsx";
 
 const MENU_CATEGORIES = [
   {
@@ -1160,12 +1161,15 @@ export default function App() {
                   handleScrollToTop(e);
                   if (openedCategory) setOpenedCategory(null);
                 }}
-                className="noel-brand-headline"
+                className="noel-brand-headline flex-row gap-2 justify-content-center"
                 aria-label="NOEL & CO. Home"
               >
-                <span className="noel-brand-main">NOEL &amp; CO.</span>
-                <span className="noel-brand-sub">
-                  ✦ Stationery Atelier ✦
+                <NoelSymbol size={36} className="flex-shrink-0" />
+                <span className="d-inline-flex flex-column align-items-start text-start">
+                  <span className="noel-brand-main">NOEL &amp; CO.</span>
+                  <span className="noel-brand-sub">
+                    ✦ Stationery Atelier ✦
+                  </span>
                 </span>
               </a>
             </div>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Noel & Co. Stationery Emblem">
+  <defs>
+    <linearGradient id="ncGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6E5AD"/>
+      <stop offset="50%" stop-color="#C89B3C"/>
+      <stop offset="100%" stop-color="#8C671E"/>
+    </linearGradient>
+    <linearGradient id="ncWax" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A6262E"/>
+      <stop offset="100%" stop-color="#6B1318"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Heritage Medallion -->
+  <circle cx="64" cy="64" r="60" fill="#23140E" stroke="url(#ncGold)" stroke-width="3.5"/>
+  <circle cx="64" cy="64" r="53" fill="none" stroke="url(#ncGold)" stroke-width="1" stroke-opacity="0.5"/>
+
+  <!-- Open Envelope Silhouette -->
+  <path d="M 30 48 L 64 26 L 98 48 L 98 90 C 98 93.5 95.5 96 92 96 L 36 96 C 32.5 96 30 93.5 30 90 Z" fill="#180D09" stroke="url(#ncGold)" stroke-width="2"/>
+
+  <!-- Peeking Ivory Invitation Card -->
+  <rect x="38" y="34" width="52" height="44" rx="4" fill="#FAF6F0" stroke="url(#ncGold)" stroke-width="1.6"/>
+  <!-- 4-Point Atelier Sparkle on Card -->
+  <path d="M 64 41 Q 66.5 48.5 74 51 Q 66.5 53.5 64 61 Q 61.5 53.5 54 51 Q 61.5 48.5 64 41 Z" fill="url(#ncGold)"/>
+
+  <!-- Envelope Front Pocket Fold -->
+  <path d="M 30 52 L 64 74 L 98 52 L 98 90 C 98 93.5 95.5 96 92 96 L 36 96 C 32.5 96 30 93.5 30 90 Z" fill="#2D1A12" stroke="url(#ncGold)" stroke-width="1.8" stroke-linejoin="round"/>
+
+  <!-- Crimson & Gold Wax Seal Crest -->
+  <circle cx="64" cy="76" r="14.5" fill="url(#ncWax)" stroke="url(#ncGold)" stroke-width="2.2"/>
+  <circle cx="64" cy="76" r="10.5" fill="none" stroke="#F6E5AD" stroke-width="0.9" stroke-opacity="0.7"/>
+  <text x="64" y="79.5" text-anchor="middle" fill="#FAF6F0" font-family="Georgia, serif" font-size="9.5" font-weight="700" letter-spacing="0.6">N&amp;C</text>
+</svg>
