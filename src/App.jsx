@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import customizeVideo from "./video/customize.mp4";
-import howToDoVideo from "./video/how_to_do.mp4";
+// import howToDoVideo from "./video/how_to_do.mp4";
+import customizeVideo2 from "./video/cards_template.mp4";
 import movingTemplateVideo from "./video/moving_template.mp4";
-import movingTemplateVideo2 from "./video/moving_template_2.mp4";
+// import movingTemplateVideo2 from "./video/moving_template_2.mp4";
 import {
   AdultBirthdayPage,
   HolidayPage,
@@ -260,24 +261,31 @@ const STUDIO_SHOWCASE_VIDEOS = [
   // },
   {
     id: "customize",
-    step: "01",
+    // step: "01",
+    title: "Customize Your Invitation",
+    subtitle: "Edit headlines, ink colors, wax seals & envelope liners live.",
+    src: customizeVideo2,
+  },{
+    id: "customize",
+    // step: "02",
     title: "Customize Your Invitation",
     subtitle: "Edit headlines, ink colors, wax seals & envelope liners live.",
     src: customizeVideo,
   },
   {
     id: "moving-template",
-    step: "02",
+    // step: "02",
     title: "Moving Template Reveal",
     subtitle: "Interactive 3D envelope motion brings every invitation to life.",
     src: movingTemplateVideo,
-  },{
-    id: "moving-template",
-    step: "03",
-    title: "Moving Template Reveal",
-    subtitle: "Interactive 3D envelope motion brings every invitation to life.",
-    src: movingTemplateVideo2,
   },
+  // {
+  //   id: "moving-template",
+  //   step: "03",
+  //   title: "Moving Template Reveal",
+  //   subtitle: "Interactive 3D envelope motion brings every invitation to life.",
+  //   src: movingTemplateVideo2,
+  // },
   
 ];
 
