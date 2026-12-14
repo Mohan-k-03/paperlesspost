@@ -3,6 +3,7 @@ import customizeVideo from "./video/customize.mp4";
 // import howToDoVideo from "./video/how_to_do.mp4";
 import customizeVideo2 from "./video/cards_template.mp4";
 import movingTemplateVideo from "./video/moving_template.mp4";
+import mainBackGroundVideo from "./video/christmas_video.mp4";
 // import movingTemplateVideo2 from "./video/moving_template_2.mp4";
 import {
   AdultBirthdayPage,
@@ -511,11 +512,10 @@ export default function App() {
   const [uploadedFileName, setUploadedFileName] = useState("");
   const [selectedGreetingTab, setSelectedGreetingTab] =
     useState("Christmas Card");
-  const [customVideoUrl, setCustomVideoUrl] = useState(null);
-
+  // const [customVideoUrl, setCustomVideoUrl] = useState(null);
   const searchInputRef = useRef(null);
   const heroSliderRef = useRef(null);
-  const videoInputRef = useRef(null);
+  // const videoInputRef = useRef(null);
   const cardUploadInputRef = useRef(null);
 
   useEffect(() => {
@@ -603,12 +603,14 @@ export default function App() {
     heroSliderRef.current.scrollBy({ left: distance, behavior: "smooth" });
   };
 
+  /*
   const handleLocalVideoUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
       setCustomVideoUrl(URL.createObjectURL(file));
     }
   };
+  */
 
   const handleCustomCardUpload = (e) => {
     const file = e.target.files?.[0];
@@ -1563,6 +1565,7 @@ export default function App() {
       ) : (
         <main>
           <section className="noel-hero-section py-4 py-md-5">
+            {/*
             <video
               key={customVideoUrl || "default-video-1"}
               autoPlay
@@ -1578,6 +1581,17 @@ export default function App() {
               <source src="video_1.mp4" type="video/mp4" />
               <source src="/video_1.mp4" type="video/mp4" />
             </video>
+            */}
+            <video
+              src={mainBackGroundVideo}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              poster={CANDLELIT_POSTER_URI}
+              className="hero-bg-video"
+            />
 
             <div className="hero-candlelit-overlay" />
 
@@ -1728,6 +1742,7 @@ export default function App() {
                 })}
               </div>
 
+              {/*
               <div className="d-flex justify-content-end mt-2">
                 <input
                   ref={videoInputRef}
@@ -1756,6 +1771,7 @@ export default function App() {
                   </span>
                 </button>
               </div>
+              */}
             </div>
           </section>
 
