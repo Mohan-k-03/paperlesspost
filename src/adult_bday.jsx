@@ -8,6 +8,7 @@ import {
   confirmTemplatePurchase,
 } from "./designApi.js";
 import { NEW_YEAR_INVITATION_TEMPLATES } from "./newYearDesigns.js";
+import { BABY_SHOWER_INVITATION_TEMPLATES } from "./babyShowerDesigns.js";
 import {
   Sparkles,
   Check,
@@ -1043,6 +1044,7 @@ const INITIAL_INVITATION_TEMPLATES = [
     ],
   },
   ...NEW_YEAR_INVITATION_TEMPLATES,
+  ...BABY_SHOWER_INVITATION_TEMPLATES,
 
   // --- ADULT BIRTHDAY (3 STATIC ASSETS + LIVE TEXT OVERLAYS) ---
   {
@@ -1575,6 +1577,14 @@ const CATEGORY_META = {
     heading: "Wedding Invitations",
     subtitle:
       "Architectural cotton-paper assets with portrait cameo slots and customizable envelope palettes.",
+  },
+  baby: {
+    id: "baby",
+    label: "Baby Shower",
+    eyebrow: "NEW ARRIVAL & BABY SHOWER ASSETS • NOEL & CO.",
+    heading: "Baby Shower Invitations",
+    subtitle:
+      "Soft botanical, gingham, ribbon, and keepsake assets for joyful baby showers and sip-and-see celebrations.",
   },
 };
 
@@ -3736,7 +3746,10 @@ const AddAssetTemplateModal = ({
           ? buildAdultBdayStaticAsset({})
           : category === "wedding"
             ? buildWeddingStaticAsset({})
-            : buildHolidayStaticAsset({});
+            : category === "baby"
+              ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl
+                || buildKidsStaticAsset({})
+              : buildHolidayStaticAsset({});
 
     setErrorMsg("");
     setIsSaving(true);
@@ -3851,6 +3864,7 @@ const AddAssetTemplateModal = ({
                 <option value="kids-bday">Kids Bday</option>
                 <option value="adult-bday">Adult Bday</option>
                 <option value="wedding">Wedding</option>
+                <option value="baby">Baby Shower</option>
               </select>
             </div>
             <div className="col-4">
@@ -4245,7 +4259,10 @@ function mapServerDesignToTemplate(record, index = 0) {
         ? buildAdultBdayStaticAsset({})
         : record.category === "wedding"
           ? buildWeddingStaticAsset({})
-          : buildHolidayStaticAsset({});
+          : record.category === "baby"
+            ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl
+              || buildKidsStaticAsset({})
+            : buildHolidayStaticAsset({});
 
   return {
     ...record,
@@ -4642,6 +4659,7 @@ function CategoryTemplatesPage({
                     { id: "kids-bday", label: "Kids Bday" },
                     { id: "adult-bday", label: "Adult Bday" },
                     { id: "wedding", label: "Wedding" },
+                    { id: "baby", label: "Baby Shower" },
                     {
                       id: "unlocked",
                       label: `Unlocked (${purchasedIds.length})`,
@@ -4810,6 +4828,10 @@ export function AdultBirthdayPage(props) {
 
 export function WeddingPage(props) {
   return <CategoryTemplatesPage category="wedding" {...props} />;
+}
+
+export function BabyShowerPage(props) {
+  return <CategoryTemplatesPage category="baby" {...props} />;
 }
 
 export default function App(props) {

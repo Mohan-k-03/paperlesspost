@@ -9,6 +9,7 @@ import {
   AdultBirthdayPage,
   HolidayPage,
   KidsBirthdayPage,
+  BabyShowerPage,
   WeddingPage,
 } from "./adult_bday.jsx";
 
@@ -315,8 +316,8 @@ const DEDICATED_CATEGORY_PAGES = {
   "Kids' Bday": KidsBirthdayPage,
   "Adult Bday": AdultBirthdayPage,
   Wedding: WeddingPage,
-  Baby: KidsBirthdayPage,
-  "Baby Shower": KidsBirthdayPage,
+  Baby: BabyShowerPage,
+  "Baby Shower": BabyShowerPage,
   "Christmas Party": HolidayPage,
 };
 

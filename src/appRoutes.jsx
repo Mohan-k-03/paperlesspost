@@ -5,6 +5,7 @@ import {
   KidsBirthdayPage,
   AdultBirthdayPage,
   WeddingPage,
+  BabyShowerPage,
 } from "./adult_bday.jsx";
 
 export default function AppRouter() {
@@ -16,6 +17,7 @@ export default function AppRouter() {
         <Route path="/kids-bday" element={<KidsBirthdayPage />} />
         <Route path="/adult-bday" element={<AdultBirthdayPage />} />
         <Route path="/wedding" element={<WeddingPage />} />
+        <Route path="/baby" element={<BabyShowerPage />} />
       </Routes>
     </BrowserRouter>
   );

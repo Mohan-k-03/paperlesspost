@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { MongoClient } from "mongodb";
 import { validateDesign } from "./designValidation.js";
 import { NEW_YEAR_INVITATION_TEMPLATES } from "../src/newYearDesigns.js";
+import { BABY_SHOWER_INVITATION_TEMPLATES } from "../src/babyShowerDesigns.js";
 
 if (existsSync(".env")) {
   process.loadEnvFile();
@@ -25,7 +26,12 @@ try {
   const now = new Date();
   const operations = [];
 
-  for (const template of NEW_YEAR_INVITATION_TEMPLATES) {
+  const templates = [
+    ...NEW_YEAR_INVITATION_TEMPLATES,
+    ...BABY_SHOWER_INVITATION_TEMPLATES,
+  ];
+
+  for (const template of templates) {
     const validation = validateDesign(template.id, template);
     if (validation.error) {
       throw new Error(
@@ -48,7 +54,7 @@ try {
   const result = await designs.bulkWrite(operations, { ordered: false });
   const totalCount = await designs.countDocuments();
   console.log(
-    `Seeded ${operations.length} New Year designs into MongoDB (inserted: ${result.upsertedCount}, updated: ${result.modifiedCount}, total in collection: ${totalCount}).`,
+    `Seeded ${operations.length} New Year and Baby Shower designs into MongoDB (inserted: ${result.upsertedCount}, updated: ${result.modifiedCount}, total in collection: ${totalCount}).`,
   );
 } finally {
   await client.close();

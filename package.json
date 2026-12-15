@@ -6,7 +6,7 @@
     "node": ">=20.19.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "node server/dev.js",
     "dev:api": "node server/index.js",
     "seed": "node server/seedDesigns.js",
     "build": "vite build",

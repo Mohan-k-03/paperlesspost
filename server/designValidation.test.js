@@ -52,6 +52,14 @@ test("validates and normalizes built-in and dynamic custom designs", () => {
   assert.equal(customResult.value.title, "Winter Dinner");
   assert.equal(customResult.value.category, "holiday");
   assert.equal(customResult.value.assetUrl, "/templates/my-card.png");
+
+  const babyResult = validateDesign("baby-01", {
+    ...validDesign,
+    category: "baby",
+    title: "Blush Gingham Baby Shower",
+  });
+  assert.equal(babyResult.error, undefined);
+  assert.equal(babyResult.value.category, "baby");
 });
 
 test("rejects invalid design IDs and unsupported categories", () => {

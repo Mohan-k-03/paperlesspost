@@ -3,6 +3,7 @@ const VALID_CATEGORIES = new Set([
   "kids-bday",
   "adult-bday",
   "wedding",
+  "baby",
 ]);
 
 const DESIGN_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
@@ -143,7 +144,7 @@ export function validateDesign(slotId, body) {
   if (!VALID_CATEGORIES.has(category)) {
     return {
       error:
-        "Category must be one of: holiday, kids-bday, adult-bday, wedding.",
+        "Category must be one of: holiday, kids-bday, adult-bday, wedding, baby.",
     };
   }
 
