@@ -31,7 +31,73 @@ import {
   Palette,
   Type,
   Eye,
+  Save,
+  Columns2,
 } from "lucide-react";
+
+const FONT_DESIGN_PRESETS = [
+  {
+    id: "cormorant",
+    label: "Cormorant (Editorial Serif)",
+    fontFamily: "'Cormorant Garamond', Georgia, serif",
+    weight: "700",
+  },
+  {
+    id: "roman",
+    label: "Times New Roman (Classic Roman)",
+    fontFamily: "'Times New Roman', Georgia, serif",
+    weight: "600",
+  },
+  {
+    id: "cinzel",
+    label: "Cinzel (Engraved Roman)",
+    fontFamily: "'Cinzel', 'Times New Roman', serif",
+    weight: "600",
+  },
+  {
+    id: "playfair",
+    label: "Playfair Display (Formal)",
+    fontFamily: "'Playfair Display', Georgia, serif",
+    weight: "700",
+  },
+  {
+    id: "roboto",
+    label: "Roboto (Modern Sans)",
+    fontFamily: "'Roboto', sans-serif",
+    weight: "500",
+  },
+  {
+    id: "jakarta",
+    label: "Plus Jakarta Sans (Geometric)",
+    fontFamily: "'Plus Jakarta Sans', sans-serif",
+    weight: "600",
+  },
+  {
+    id: "fredoka",
+    label: "Fredoka (Playful Rounded)",
+    fontFamily: "'Fredoka', sans-serif",
+    weight: "600",
+  },
+  {
+    id: "caveat",
+    label: "Caveat (Handwritten Script)",
+    fontFamily: "'Caveat', cursive",
+    weight: "600",
+  },
+  {
+    id: "greatvibes",
+    label: "Great Vibes (Calligraphy)",
+    fontFamily: "'Great Vibes', cursive",
+    weight: "400",
+  },
+];
+
+const EXTRA_DETAIL_PRESETS = [
+  { label: "Dress Code", value: "DRESS CODE: COCKTAIL ATTIRE" },
+  { label: "RSVP By", value: "RSVP BY DEC 15 • 555-0192" },
+  { label: "Hosted By", value: "Hosted with joy by The Vance Family" },
+  { label: "Gift Note", value: "Your presence is the greatest gift" },
+];
 
 /**
  * ============================================================================
@@ -2174,6 +2240,7 @@ const FullInteractivePreviewModal = ({
   isPurchased,
   onRequireLogin,
   onOpenPaymentModal,
+  onSaveTemplateDesign,
   onClose,
 }) => {
   const [isEnvelopeOpen, setIsEnvelopeOpen] = useState(false);
@@ -2182,6 +2249,11 @@ const FullInteractivePreviewModal = ({
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [editorTab, setEditorTab] = useState("text"); // "text" | "envelope" | "asset"
   const [isExporting, setIsExporting] = useState(false);
+  const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState({
+    status: "idle", // "idle" | "saving" | "saved" | "error"
+    message: "",
+  });
 
   // Layer 1: Dynamic Envelope & Seal State
   const [envelopeId, setEnvelopeId] = useState(
@@ -2229,6 +2301,173 @@ const FullInteractivePreviewModal = ({
     setZones((prev) =>
       prev.map((z) => (z.id === zoneId ? { ...z, [field]: newValue } : z)),
     );
+  };
+
+  const getMatchedFontPresetId = (zone) => {
+    const fam = String(zone?.fontFamily || "").toLowerCase();
+    const match = FONT_DESIGN_PRESETS.find((preset) =>
+      fam.includes(preset.fontFamily.split(",")[0].replace(/'/g, "").toLowerCase()),
+    );
+    return match ? match.id : "cormorant";
+  };
+
+  const handleFontDesignChange = (zoneId, presetId) => {
+    const preset =
+      FONT_DESIGN_PRESETS.find((p) => p.id === presetId) ||
+      FONT_DESIGN_PRESETS[0];
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id !== zoneId) return z;
+        const size = Number(z.fontSize || 16);
+        const isItalic = String(z.canvasFont || "").includes("italic");
+        const stylePrefix = isItalic ? "italic " : `${preset.weight} `;
+        return {
+          ...z,
+          fontFamily: preset.fontFamily,
+          canvasFont: `${stylePrefix}${size}px ${preset.fontFamily}`,
+        };
+      }),
+    );
+  };
+
+  const handleZoneSizeChange = (zoneId, rawSize) => {
+    const size = Math.min(54, Math.max(8, Number(rawSize) || 14));
+    setZones((prev) =>
+      prev.map((z) => {
+        if (z.id !== zoneId) return z;
+        const updatedCanvasFont = String(
+          z.canvasFont || `600 ${size}px ${z.fontFamily || "Georgia, serif"}`,
+        ).replace(/(\d+(?:\.\d+)?)px/, `${size}px`);
+        return {
+          ...z,
+          fontSize: size,
+          canvasFont: updatedCanvasFont,
+        };
+      }),
+    );
+  };
+
+  const getNextDetailY = (currentZones) => {
+    if (!Array.isArray(currentZones) || currentZones.length === 0) return 80;
+    const maxY = Math.max(...currentZones.map((z) => Number(z.y) || 0));
+    return Math.min(93, Math.round((maxY + 7) * 10) / 10);
+  };
+
+  const getDefaultInkColor = () => {
+    const lastZone = zones[zones.length - 1];
+    return lastZone?.color || "#1C1917";
+  };
+
+  const handleAddDetailRow = (
+    presetLabel = "Extra Detail",
+    presetValue = "Add extra event details here",
+  ) => {
+    if (zones.length >= 20) return;
+    const newId = `detail-${Date.now()}`;
+    const nextY = getNextDetailY(zones);
+    const inkColor = getDefaultInkColor();
+    const newZone = {
+      id: newId,
+      label: presetLabel,
+      value: presetValue,
+      x: 50,
+      y: nextY,
+      maxWidth: 82,
+      fontFamily: "'Roboto', sans-serif",
+      canvasFont: "500 13px 'Roboto', sans-serif",
+      fontSize: 13,
+      uppercase: false,
+      color: inkColor,
+      align: "center",
+      isCustomDetail: true,
+    };
+    setZones((prev) => [...prev, newZone]);
+    setActiveZoneId(newId);
+    setExpandedLayoutZoneId(newId);
+  };
+
+  const handleAddTwoColumnRow = () => {
+    if (zones.length >= 19) return;
+    const stamp = Date.now();
+    const nextY = getNextDetailY(zones);
+    const inkColor = getDefaultInkColor();
+    const leftZone = {
+      id: `col-left-${stamp}`,
+      label: "Left Column",
+      value: "DRESS CODE: COCKTAIL",
+      x: 30,
+      y: nextY,
+      maxWidth: 38,
+      fontFamily: "'Roboto', sans-serif",
+      canvasFont: "600 11px 'Roboto', sans-serif",
+      fontSize: 11,
+      uppercase: true,
+      color: inkColor,
+      align: "center",
+      isCustomDetail: true,
+    };
+    const rightZone = {
+      id: `col-right-${stamp}`,
+      label: "Right Column",
+      value: "RSVP BY DEC 15",
+      x: 70,
+      y: nextY,
+      maxWidth: 38,
+      fontFamily: "'Roboto', sans-serif",
+      canvasFont: "600 11px 'Roboto', sans-serif",
+      fontSize: 11,
+      uppercase: true,
+      color: inkColor,
+      align: "center",
+      isCustomDetail: true,
+    };
+    setZones((prev) => [...prev, leftZone, rightZone]);
+    setActiveZoneId(leftZone.id);
+    setExpandedLayoutZoneId(leftZone.id);
+  };
+
+  const handleDeleteZone = (zoneId) => {
+    if (zones.length <= 1) return;
+    setZones((prev) => prev.filter((z) => z.id !== zoneId));
+    if (activeZoneId === zoneId) setActiveZoneId(null);
+    if (expandedLayoutZoneId === zoneId) setExpandedLayoutZoneId(null);
+  };
+
+  const handleSaveCustomization = async () => {
+    if (typeof onSaveTemplateDesign !== "function") return;
+    setSaveFeedback({ status: "saving", message: "" });
+    try {
+      const saved = await onSaveTemplateDesign(template, {
+        textZones: zones,
+        defaultEnvelopeId: envelopeId,
+        defaultSealText: sealText.trim() || "N&C",
+        assetUrl,
+        photoSlot: template?.photoSlot
+          ? {
+              ...template.photoSlot,
+              bwFilter,
+              defaultPhotoUrl:
+                customPhotoUrl || template.photoSlot.defaultPhotoUrl,
+            }
+          : null,
+      });
+      setSaveFeedback({
+        status: "saved",
+        message: template?.isBuiltIn
+          ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
+          : "Changes saved to your grid & MongoDB!",
+      });
+      setTimeout(
+        () => setSaveFeedback({ status: "idle", message: "" }),
+        4500,
+      );
+    } catch (error) {
+      setSaveFeedback({
+        status: "error",
+        message:
+          error?.message || "Could not save design. Start npm run dev:api.",
+      });
+    }
   };
 
   const handleLocalFileAsDataUrl = (file, callback) => {
@@ -2366,6 +2605,29 @@ const FullInteractivePreviewModal = ({
               <span>{showCustomizer ? "Close Editor" : "Customize"}</span>
             </button>
 
+            {onSaveTemplateDesign && (
+              <button
+                type="button"
+                onClick={handleSaveCustomization}
+                disabled={saveFeedback.status === "saving"}
+                className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 nc-topbar-back-btn"
+                style={{
+                  backgroundColor: "#1B3B2B",
+                  borderColor: "#C5A059",
+                  color: "#FAF7F2",
+                }}
+              >
+                <Save size={14} style={{ color: "#C5A059" }} />
+                <span>
+                  {saveFeedback.status === "saving"
+                    ? "Saving..."
+                    : template?.isBuiltIn
+                      ? "Save Copy"
+                      : "Save Changes"}
+                </span>
+              </button>
+            )}
+
             {/* Gated Download PNG Button */}
             <button
               type="button"
@@ -2447,48 +2709,314 @@ const FullInteractivePreviewModal = ({
                   </button>
                 </div>
 
-                <span className="small text-muted">
-                  Exports at 1080 &times; 1440 px print resolution
-                </span>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <span className="small text-muted d-none d-md-inline">
+                    Exports at 1080 &times; 1440 px print resolution
+                  </span>
+                  {onSaveTemplateDesign && (
+                    <button
+                      type="button"
+                      onClick={handleSaveCustomization}
+                      disabled={saveFeedback.status === "saving"}
+                      className="btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 nc-btn-pine"
+                    >
+                      <Save size={13} style={{ color: "#C5A059" }} />
+                      <span>
+                        {saveFeedback.status === "saving"
+                          ? "Saving..."
+                          : template?.isBuiltIn
+                            ? "Save as My Design"
+                            : "Save to MongoDB"}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {saveFeedback.message && (
+                <div
+                  className={`alert py-2 px-3 small mb-3 ${
+                    saveFeedback.status === "error"
+                      ? "alert-danger"
+                      : "alert-success"
+                  }`}
+                >
+                  {saveFeedback.message}
+                </div>
+              )}
 
               {/* TAB 1: EDIT CARD TEXT ZONES */}
               {editorTab === "text" && (
-                <div className="row g-3 text-start">
-                  {zones.map((zone) => (
-                    <div key={zone.id} className="col-12 col-sm-6 col-lg-3">
-                      <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label className="form-label nc-micro-label text-dark mb-0">
-                          {zone.label}
-                        </label>
-                        <input
-                          type="color"
-                          value={zone.color || "#1C1917"}
-                          onChange={(e) =>
-                            handleZoneChange(zone.id, "color", e.target.value)
-                          }
-                          title="Text Ink Color"
-                          style={{
-                            width: "22px",
-                            height: "22px",
-                            border: "none",
-                            background: "transparent",
-                            cursor: "pointer",
-                          }}
-                        />
-                      </div>
-                      <input
-                        type="text"
-                        value={zone.value}
-                        onFocus={() => setActiveZoneId(zone.id)}
-                        onBlur={() => setActiveZoneId(null)}
-                        onChange={(e) =>
-                          handleZoneChange(zone.id, "value", e.target.value)
-                        }
-                        className="form-control form-control-sm nc-input-ivory"
-                      />
+                <div>
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleAddDetailRow()}
+                        disabled={zones.length >= 20}
+                        className="btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 nc-btn-outline-pine"
+                      >
+                        <Plus size={13} />
+                        <span>Add Detail Row</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleAddTwoColumnRow}
+                        disabled={zones.length >= 19}
+                        className="btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 nc-btn-outline-gold"
+                      >
+                        <Columns2 size={13} />
+                        <span>Add 2-Column Row</span>
+                      </button>
                     </div>
-                  ))}
+
+                    <div className="d-flex flex-wrap align-items-center gap-1">
+                      <span
+                        className="nc-micro-label text-muted me-1"
+                        style={{ fontSize: "0.6rem" }}
+                      >
+                        Quick Add:
+                      </span>
+                      {EXTRA_DETAIL_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          disabled={zones.length >= 20}
+                          onClick={() =>
+                            handleAddDetailRow(preset.label, preset.value)
+                          }
+                          className="btn btn-sm rounded-pill px-2 py-0"
+                          style={{
+                            border: "1px solid rgba(197, 160, 89, 0.55)",
+                            backgroundColor: "#FAF7F2",
+                            color: "#1C1917",
+                            fontSize: "0.7rem",
+                          }}
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="row g-3 text-start">
+                    {zones.map((zone) => {
+                      const isExpanded = expandedLayoutZoneId === zone.id;
+                      const fontPresetId = getMatchedFontPresetId(zone);
+
+                      return (
+                        <div key={zone.id} className="col-12 col-sm-6 col-lg-3">
+                          <div
+                            className="p-2 rounded-3 border h-100"
+                            style={{
+                              backgroundColor:
+                                activeZoneId === zone.id ? "#FFFDF7" : "#FAF7F2",
+                              borderColor:
+                                activeZoneId === zone.id
+                                  ? "#C5A059"
+                                  : "rgba(28, 25, 23, 0.14)",
+                            }}
+                          >
+                            <div className="d-flex align-items-center justify-content-between gap-1 mb-1">
+                              <input
+                                type="text"
+                                value={zone.label}
+                                onChange={(e) =>
+                                  handleZoneChange(
+                                    zone.id,
+                                    "label",
+                                    e.target.value,
+                                  )
+                                }
+                                aria-label="Detail field label"
+                                className="form-control form-control-sm border-0 bg-transparent p-0 nc-micro-label text-dark shadow-none"
+                                style={{ fontWeight: 700 }}
+                              />
+
+                              <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                                <input
+                                  type="color"
+                                  value={zone.color || "#1C1917"}
+                                  onChange={(e) =>
+                                    handleZoneChange(
+                                      zone.id,
+                                      "color",
+                                      e.target.value,
+                                    )
+                                  }
+                                  title="Text Ink Color"
+                                  style={{
+                                    width: "20px",
+                                    height: "20px",
+                                    border: "none",
+                                    background: "transparent",
+                                    cursor: "pointer",
+                                  }}
+                                />
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedLayoutZoneId((prev) =>
+                                      prev === zone.id ? null : zone.id,
+                                    )
+                                  }
+                                  title="Font Size & Position"
+                                  className="btn btn-sm p-1 border-0"
+                                  style={{
+                                    color: isExpanded ? "#8B2635" : "#4A5D58",
+                                  }}
+                                >
+                                  <SlidersHorizontal size={12} />
+                                </button>
+
+                                {zones.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteZone(zone.id)}
+                                    title="Remove detail"
+                                    className="btn btn-sm p-1 border-0 text-danger"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <textarea
+                              rows={2}
+                              value={zone.value}
+                              onFocus={() => setActiveZoneId(zone.id)}
+                              onBlur={() => setActiveZoneId(null)}
+                              onChange={(e) =>
+                                handleZoneChange(
+                                  zone.id,
+                                  "value",
+                                  e.target.value,
+                                )
+                              }
+                              className="form-control form-control-sm nc-input-ivory mb-2"
+                              style={{ resize: "vertical" }}
+                            />
+
+                            <select
+                              value={fontPresetId}
+                              onChange={(e) =>
+                                handleFontDesignChange(zone.id, e.target.value)
+                              }
+                              aria-label={`Font design for ${zone.label}`}
+                              className="form-select form-select-sm nc-input-ivory"
+                              style={{ fontSize: "0.75rem" }}
+                            >
+                              {FONT_DESIGN_PRESETS.map((preset) => (
+                                <option key={preset.id} value={preset.id}>
+                                  {preset.label}
+                                </option>
+                              ))}
+                            </select>
+
+                            {isExpanded && (
+                              <div className="mt-2 pt-2 border-top d-flex flex-wrap align-items-center gap-2">
+                                <label className="small text-muted d-flex align-items-center gap-1 mb-0">
+                                  <span>Size</span>
+                                  <input
+                                    type="number"
+                                    min={8}
+                                    max={54}
+                                    value={Math.round(zone.fontSize || 16)}
+                                    onChange={(e) =>
+                                      handleZoneSizeChange(
+                                        zone.id,
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="form-control form-control-sm px-1 py-0"
+                                    style={{ width: "52px", fontSize: "0.74rem" }}
+                                  />
+                                </label>
+
+                                <label className="small text-muted d-flex align-items-center gap-1 mb-0">
+                                  <span>X%</span>
+                                  <input
+                                    type="number"
+                                    min={10}
+                                    max={90}
+                                    value={Math.round(zone.x ?? 50)}
+                                    onChange={(e) =>
+                                      handleZoneChange(
+                                        zone.id,
+                                        "x",
+                                        Math.min(
+                                          90,
+                                          Math.max(
+                                            10,
+                                            Number(e.target.value) || 50,
+                                          ),
+                                        ),
+                                      )
+                                    }
+                                    className="form-control form-control-sm px-1 py-0"
+                                    style={{ width: "50px", fontSize: "0.74rem" }}
+                                  />
+                                </label>
+
+                                <label className="small text-muted d-flex align-items-center gap-1 mb-0">
+                                  <span>Y%</span>
+                                  <input
+                                    type="number"
+                                    min={6}
+                                    max={95}
+                                    value={Math.round(zone.y ?? 50)}
+                                    onChange={(e) =>
+                                      handleZoneChange(
+                                        zone.id,
+                                        "y",
+                                        Math.min(
+                                          95,
+                                          Math.max(
+                                            6,
+                                            Number(e.target.value) || 50,
+                                          ),
+                                        ),
+                                      )
+                                    }
+                                    className="form-control form-control-sm px-1 py-0"
+                                    style={{ width: "50px", fontSize: "0.74rem" }}
+                                  />
+                                </label>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleZoneChange(
+                                      zone.id,
+                                      "uppercase",
+                                      !zone.uppercase,
+                                    )
+                                  }
+                                  className="btn btn-sm px-2 py-0 ms-auto"
+                                  style={{
+                                    fontSize: "0.7rem",
+                                    fontWeight: 700,
+                                    backgroundColor: zone.uppercase
+                                      ? "#1B3B2B"
+                                      : "#FFFFFF",
+                                    color: zone.uppercase
+                                      ? "#FAF7F2"
+                                      : "#1C1917",
+                                    border: "1px solid rgba(28, 25, 23, 0.2)",
+                                  }}
+                                >
+                                  AA
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -3504,7 +4032,7 @@ function useNoelAssets() {
       const fontLink = document.createElement("link");
       fontLink.rel = "stylesheet";
       fontLink.href =
-        "https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap";
+        "https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Fredoka:wght@500;600;700&family=Great+Vibes&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap";
       fontLink.setAttribute("data-nc-fonts", "true");
       document.head.appendChild(fontLink);
     }
@@ -3513,7 +4041,7 @@ function useNoelAssets() {
 
 const NoelScopedStyles = () => (
   <style>{`
-    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Fredoka:wght@500;600;700&family=Great+Vibes&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap');
 
     .nc-app-root {
       background-color: #FAF7F2;
@@ -3763,6 +4291,7 @@ function CategoryTemplatesPage({
   const [filterMode, setFilterMode] = useState("all");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState(null);
+  const [previewSessionKey, setPreviewSessionKey] = useState("");
 
   const [internalUser, setInternalUser] = useState(null);
   const activeUser = externalUser !== undefined ? externalUser : internalUser;
@@ -4015,6 +4544,52 @@ function CategoryTemplatesPage({
     setTimeout(() => setToastMessage(""), 4000);
   };
 
+  const handleSaveCustomizedDesign = async (
+    sourceTemplate,
+    customizedFields,
+  ) => {
+    const isNewCustomCopy = Boolean(sourceTemplate?.isBuiltIn);
+    const targetId = isNewCustomCopy
+      ? `${sourceTemplate.category}-custom-${Date.now()}`
+      : sourceTemplate.id;
+
+    const updatedCandidate = {
+      ...sourceTemplate,
+      ...customizedFields,
+      id: targetId,
+      isBuiltIn: false,
+      title: isNewCustomCopy
+        ? `${sourceTemplate.title} (Custom)`
+        : sourceTemplate.title,
+      editionLabel: isNewCustomCopy
+        ? "Customized Studio Edition"
+        : sourceTemplate.editionLabel || "Custom Static Asset",
+      slotNumber: isNewCustomCopy
+        ? String(templates.length + 1).padStart(2, "0")
+        : sourceTemplate.slotNumber,
+    };
+
+    const savedRecord = await saveInvitationDesign(
+      targetId,
+      mapTemplateToApiPayload(updatedCandidate),
+    );
+    const savedTemplate = mapServerDesignToTemplate(
+      savedRecord,
+      templates.length,
+    );
+
+    setTemplates((prev) => {
+      if (isNewCustomCopy) return [savedTemplate, ...prev];
+      return prev.map((item) =>
+        item.id === savedTemplate.id ? savedTemplate : item,
+      );
+    });
+    setPreviewTemplate(savedTemplate);
+    setToastMessage(`Saved "${savedTemplate.title}" to MongoDB!`);
+    setTimeout(() => setToastMessage(""), 4000);
+    return savedTemplate;
+  };
+
   const handleDeleteCustomCard = async (id) => {
     try {
       await deleteInvitationDesign(id);
@@ -4152,7 +4727,10 @@ function CategoryTemplatesPage({
                 showCategoryBadge={category === "all"}
                 user={activeUser}
                 isPurchased={purchasedIds.includes(template.id)}
-                onOpenInteractive={(tpl) => setPreviewTemplate(tpl)}
+                onOpenInteractive={(tpl) => {
+                  setPreviewTemplate(tpl);
+                  setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
+                }}
                 onQuickDownloadClick={handleQuickDownloadFromGrid}
                 onDeleteCustomCard={handleDeleteCustomCard}
               />
@@ -4180,12 +4758,14 @@ function CategoryTemplatesPage({
 
       {previewTemplate && (
         <FullInteractivePreviewModal
+          key={previewSessionKey || previewTemplate.id}
           template={previewTemplate}
           categoryHeading={currentCategoryMeta.heading}
           user={activeUser}
           isPurchased={purchasedIds.includes(previewTemplate.id)}
           onRequireLogin={handleRequireLogin}
           onOpenPaymentModal={handleOpenPaymentModal}
+          onSaveTemplateDesign={handleSaveCustomizedDesign}
           onClose={() => setPreviewTemplate(null)}
         />
       )}
