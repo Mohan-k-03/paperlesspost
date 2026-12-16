@@ -4834,6 +4834,469 @@ export function BabyShowerPage(props) {
   return <CategoryTemplatesPage category="baby" {...props} />;
 }
 
+export function HomeInvitationExamplesRow({
+  user,
+  onRequireLogin,
+  onPurchasesChanged,
+  onBrowseCategory,
+}) {
+  useNoelAssets();
+
+  const [templates, setTemplates] = useState(INITIAL_INVITATION_TEMPLATES);
+  const [selectedCat, setSelectedCat] = useState("all");
+  const [layoutMode, setLayoutMode] = useState("flex"); // "flex" | "grid"
+  const [previewTemplate, setPreviewTemplate] = useState(null);
+  const [previewSessionKey, setPreviewSessionKey] = useState("");
+  const [purchasedIds, setPurchasedIds] = useState([]);
+  const [paymentModalState, setPaymentModalState] = useState({
+    isOpen: false,
+    template: null,
+    onSuccessDownload: null,
+  });
+  const [toastMessage, setToastMessage] = useState("");
+  const rowRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchInvitationDesigns(controller.signal)
+      .then((savedDesigns) => {
+        if (!Array.isArray(savedDesigns) || savedDesigns.length === 0) return;
+        const serverById = new Map(
+          savedDesigns.map((record, idx) => [
+            record.slotId,
+            mapServerDesignToTemplate(record, idx),
+          ]),
+        );
+        const builtInIds = new Set(INITIAL_INVITATION_TEMPLATES.map((t) => t.id));
+        const merged = INITIAL_INVITATION_TEMPLATES.map(
+          (item) => serverById.get(item.id) || item,
+        );
+        const customOnes = savedDesigns
+          .filter((record) => !builtInIds.has(record.slotId))
+          .map((record, idx) =>
+            mapServerDesignToTemplate(
+              record,
+              INITIAL_INVITATION_TEMPLATES.length + idx,
+            ),
+          );
+        setTemplates([...customOnes, ...merged]);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.email) {
+      setPurchasedIds([]);
+      return;
+    }
+    const localIds = readLocalPurchases(user.email).map((r) => r.templateId);
+    setPurchasedIds(localIds);
+
+    const controller = new AbortController();
+    fetchUserPurchases(user.email, controller.signal)
+      .then((serverRecords) => {
+        if (!Array.isArray(serverRecords)) return;
+        setPurchasedIds(
+          Array.from(
+            new Set([...localIds, ...serverRecords.map((r) => r.templateId)]),
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user?.email]);
+
+  const filteredTemplates =
+    selectedCat === "all"
+      ? templates
+      : templates.filter((t) => t.category === selectedCat);
+
+  const scrollRow = (direction) => {
+    if (!rowRef.current) return;
+    rowRef.current.scrollBy({
+      left: direction === "left" ? -380 : 380,
+      behavior: "smooth",
+    });
+  };
+
+  const handleOpenPayment = useCallback((template, postDownloadFn) => {
+    setPaymentModalState({
+      isOpen: true,
+      template,
+      onSuccessDownload: postDownloadFn,
+    });
+  }, []);
+
+  const handleQuickDownload = useCallback(
+    async (template) => {
+      const exportFn = async () => {
+        const slug = String(template.title || "noel-invitation")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-");
+        await exportCompositeAssetToPng({
+          assetUrl: template.assetUrl,
+          textZones: template.textZones,
+          photoSlot: template.photoSlot || null,
+          bwFilter: template.photoSlot?.bwFilter ?? true,
+          filename: `${slug}.png`,
+        });
+      };
+
+      const price = Number(template.price ?? 149);
+      if (!user) {
+        if (typeof onRequireLogin === "function") {
+          onRequireLogin(template, () => handleOpenPayment(template, exportFn));
+        }
+        return;
+      }
+      if (!purchasedIds.includes(template.id) && price > 0) {
+        handleOpenPayment(template, exportFn);
+        return;
+      }
+      await exportFn();
+    },
+    [user, purchasedIds, onRequireLogin, handleOpenPayment],
+  );
+
+  const handleConfirmPayment = async (template, paymentMethod) => {
+    if (!user?.email) return;
+    await new Promise((r) => setTimeout(r, 450));
+
+    const purchaseRecord = {
+      userEmail: user.email.toLowerCase(),
+      templateId: template.id,
+      templateTitle: template.title,
+      category: template.category,
+      amount: Number(template.price ?? 149),
+      paymentMethod,
+      paidAt: new Date().toISOString(),
+    };
+
+    writeLocalPurchase(user.email, purchaseRecord);
+    try {
+      await confirmTemplatePurchase(purchaseRecord);
+    } catch {}
+
+    setPurchasedIds((prev) =>
+      prev.includes(template.id) ? prev : [...prev, template.id],
+    );
+    if (typeof onPurchasesChanged === "function") {
+      onPurchasesChanged();
+    }
+
+    const downloadCallback = paymentModalState.onSuccessDownload;
+    setPaymentModalState({
+      isOpen: false,
+      template: null,
+      onSuccessDownload: null,
+    });
+    setToastMessage(`Unlocked "${template.title}"! Downloading PNG...`);
+    setTimeout(() => setToastMessage(""), 4000);
+
+    if (typeof downloadCallback === "function") {
+      await downloadCallback();
+    }
+  };
+
+  const handleSaveCustomizedDesign = async (
+    sourceTemplate,
+    customizedFields,
+  ) => {
+    const isNewCustomCopy = Boolean(sourceTemplate?.isBuiltIn);
+    const targetId = isNewCustomCopy
+      ? `${sourceTemplate.category}-custom-${Date.now()}`
+      : sourceTemplate.id;
+
+    const updatedCandidate = {
+      ...sourceTemplate,
+      ...customizedFields,
+      id: targetId,
+      isBuiltIn: false,
+      title: isNewCustomCopy
+        ? `${sourceTemplate.title} (Custom)`
+        : sourceTemplate.title,
+      editionLabel: isNewCustomCopy
+        ? "Customized Studio Edition"
+        : sourceTemplate.editionLabel || "Custom Static Asset",
+      slotNumber: isNewCustomCopy
+        ? String(templates.length + 1).padStart(2, "0")
+        : sourceTemplate.slotNumber,
+    };
+
+    const savedRecord = await saveInvitationDesign(
+      targetId,
+      mapTemplateToApiPayload(updatedCandidate),
+    );
+    const savedTemplate = mapServerDesignToTemplate(
+      savedRecord,
+      templates.length,
+    );
+
+    setTemplates((prev) => {
+      if (isNewCustomCopy) return [savedTemplate, ...prev];
+      return prev.map((item) =>
+        item.id === savedTemplate.id ? savedTemplate : item,
+      );
+    });
+    setPreviewTemplate(savedTemplate);
+    setToastMessage(`Saved "${savedTemplate.title}" to MongoDB!`);
+    setTimeout(() => setToastMessage(""), 4000);
+    return savedTemplate;
+  };
+
+  const categoryFilterMap = [
+    { id: "all", label: `All (${templates.length})`, navTarget: "Holiday" },
+    { id: "holiday", label: "Holiday & NYE", navTarget: "Holiday" },
+    { id: "kids-bday", label: "Kids' Bday", navTarget: "Kids' Bday" },
+    { id: "adult-bday", label: "Adult Bday", navTarget: "Adult Bday" },
+    { id: "wedding", label: "Wedding", navTarget: "Wedding" },
+  ];
+
+  return (
+    <div className="nc-home-showcase">
+      <NoelScopedStyles />
+
+      <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+        <div>
+          <span
+            className="text-uppercase fw-bold d-block"
+            style={{
+              fontSize: "0.72rem",
+              letterSpacing: "0.16em",
+              color: "#8B1E24",
+            }}
+          >
+            Live Invitation Examples
+          </span>
+          <h2
+            className="font-serif-editorial fw-bold mb-1"
+            style={{ color: "#23140E" }}
+          >
+            Explore Our Invitation Gallery
+          </h2>
+          <p className="text-muted small mb-0">
+            Preview real invitation cards in 3D envelopes—click any example to
+            edit text, fonts, or download.
+          </p>
+        </div>
+
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <div
+            className="btn-group btn-group-sm rounded-pill overflow-hidden border"
+            role="group"
+            aria-label="Gallery layout mode"
+          >
+            <button
+              type="button"
+              onClick={() => setLayoutMode("flex")}
+              className="btn px-3 fw-semibold"
+              style={{
+                backgroundColor: layoutMode === "flex" ? "#23140E" : "#FFFFFF",
+                color: layoutMode === "flex" ? "#E6C77E" : "#23140E",
+                border: 0,
+              }}
+            >
+              Flex Row
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode("grid")}
+              className="btn px-3 fw-semibold"
+              style={{
+                backgroundColor: layoutMode === "grid" ? "#23140E" : "#FFFFFF",
+                color: layoutMode === "grid" ? "#E6C77E" : "#23140E",
+                border: 0,
+              }}
+            >
+              Grid View
+            </button>
+          </div>
+
+          {layoutMode === "flex" && (
+            <div className="d-inline-flex align-items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollRow("left")}
+                aria-label="Scroll invitations left"
+                className="btn btn-sm rounded-circle"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  backgroundColor: "#FFFFFF",
+                  border: "1px solid rgba(200, 155, 60, 0.55)",
+                  color: "#23140E",
+                }}
+              >
+                <ArrowLeft size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollRow("right")}
+                aria-label="Scroll invitations right"
+                className="btn btn-sm rounded-circle"
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  backgroundColor: "#FFFFFF",
+                  border: "1px solid rgba(200, 155, 60, 0.55)",
+                  color: "#23140E",
+                }}
+              >
+                <span style={{ display: "inline-block", transform: "rotate(180deg)" }}>
+                  <ArrowLeft size={14} />
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        <div className="d-flex flex-wrap gap-2">
+          {categoryFilterMap.map((cat) => {
+            const active = selectedCat === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCat(cat.id)}
+                className="btn btn-sm rounded-pill px-3 fw-semibold"
+                style={{
+                  backgroundColor: active ? "#8B1E24" : "#FFFFFF",
+                  color: active ? "#FFFFFF" : "#23140E",
+                  border: active
+                    ? "1px solid #8B1E24"
+                    : "1px solid rgba(200, 155, 60, 0.45)",
+                }}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {typeof onBrowseCategory === "function" && (
+          <button
+            type="button"
+            onClick={() => {
+              const target =
+                categoryFilterMap.find((c) => c.id === selectedCat)?.navTarget ||
+                "Holiday";
+              onBrowseCategory(target);
+            }}
+            className="btn btn-sm rounded-pill px-3 fw-semibold"
+            style={{
+              backgroundColor: "transparent",
+              color: "#8B1E24",
+              border: "1px solid rgba(139, 30, 36, 0.35)",
+            }}
+          >
+            Open Full Category Page →
+          </button>
+        )}
+      </div>
+
+      {toastMessage && (
+        <div
+          className="alert alert-success d-flex align-items-center justify-content-between rounded-3 shadow-sm mb-3 py-2"
+          role="status"
+        >
+          <span className="small">
+            <CheckCircle2 size={15} className="me-2" />
+            {toastMessage}
+          </span>
+          <button
+            type="button"
+            className="btn-close btn-sm"
+            onClick={() => setToastMessage("")}
+          />
+        </div>
+      )}
+
+      {layoutMode === "flex" ? (
+        <div
+          ref={rowRef}
+          className="d-flex flex-nowrap gap-4 overflow-auto pb-3"
+          style={{ scrollSnapType: "x mandatory" }}
+        >
+          {filteredTemplates.map((template) => (
+            <div
+              key={template.id}
+              style={{
+                flex: "0 0 clamp(280px, 31%, 360px)",
+                scrollSnapAlign: "start",
+              }}
+            >
+              <LiveInvitationGridCard
+                template={template}
+                showCategoryBadge={selectedCat === "all"}
+                user={user}
+                isPurchased={purchasedIds.includes(template.id)}
+                onOpenInteractive={(tpl) => {
+                  setPreviewTemplate(tpl);
+                  setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
+                }}
+                onQuickDownloadClick={handleQuickDownload}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="row g-4">
+          {filteredTemplates.map((template) => (
+            <div key={template.id} className="col-12 col-md-6 col-lg-4">
+              <LiveInvitationGridCard
+                template={template}
+                showCategoryBadge={selectedCat === "all"}
+                user={user}
+                isPurchased={purchasedIds.includes(template.id)}
+                onOpenInteractive={(tpl) => {
+                  setPreviewTemplate(tpl);
+                  setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
+                }}
+                onQuickDownloadClick={handleQuickDownload}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {previewTemplate && (
+        <FullInteractivePreviewModal
+          key={previewSessionKey || previewTemplate.id}
+          template={previewTemplate}
+          categoryHeading="Invitation Gallery"
+          user={user}
+          isPurchased={purchasedIds.includes(previewTemplate.id)}
+          onRequireLogin={(tpl, openPayFn) => {
+            if (typeof onRequireLogin === "function") {
+              onRequireLogin(tpl, openPayFn);
+            }
+          }}
+          onOpenPaymentModal={handleOpenPayment}
+          onSaveTemplateDesign={handleSaveCustomizedDesign}
+          onClose={() => setPreviewTemplate(null)}
+        />
+      )}
+
+      <DemoPaymentModal
+        isOpen={paymentModalState.isOpen}
+        template={paymentModalState.template}
+        user={user}
+        onClose={() =>
+          setPaymentModalState({
+            isOpen: false,
+            template: null,
+            onSuccessDownload: null,
+          })
+        }
+        onConfirmDemoPayment={handleConfirmPayment}
+      />
+    </div>
+  );
+}
+
 export default function App(props) {
   return <AllTemplatesPage {...props} />;
 }

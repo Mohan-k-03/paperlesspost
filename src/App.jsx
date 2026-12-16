@@ -11,6 +11,7 @@ import {
   KidsBirthdayPage,
   BabyShowerPage,
   WeddingPage,
+  HomeInvitationExamplesRow,
 } from "./adult_bday.jsx";
 
 const MENU_CATEGORIES = [
@@ -1986,6 +1987,27 @@ export default function App() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Live Invitation Examples Division (Flex Row & Grid) */}
+          <section className="pb-5">
+            <div className="container">
+              <div className="noel-grid-card p-4 p-lg-5">
+                <HomeInvitationExamplesRow
+                  user={user}
+                  onRequireLogin={(template, openPaymentModal) => {
+                    setPendingCheckoutAction({ template, openPaymentModal });
+                    setLoginModalOpen(true);
+                  }}
+                  onPurchasesChanged={() =>
+                    setPurchaseRefreshTick((tick) => tick + 1)
+                  }
+                  onBrowseCategory={(categoryName) =>
+                    handleSelectCategory(categoryName)
+                  }
+                />
               </div>
             </div>
           </section>
