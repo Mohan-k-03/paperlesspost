@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   deleteInvitationDesign,
   fetchInvitationDesigns,
+  fetchMySubmittedDesigns,
+  fetchOriginalDesignAsset,
+  getAuthToken,
+  reportDesign,
   saveInvitationDesign,
   seedInvitationDesigns,
   fetchUserPurchases,
@@ -2107,6 +2111,7 @@ const LiveEnvelopeGridPreview = ({
               </span>
             </div>
           </div>
+
         </div>
 
         <span
@@ -2176,6 +2181,7 @@ const LiveInvitationGridCard = ({
               )}
             </div>
           </div>
+
 
           <h3 className="nc-font-serif fs-4 fw-semibold text-dark mb-2 lh-sm">
             {template.title}
@@ -2497,8 +2503,20 @@ const FullInteractivePreviewModal = ({
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
 
+    let exportAssetUrl = assetUrl;
+    if (template?.id && getAuthToken() && assetUrl === template.assetUrl) {
+      try {
+        const originalData = await fetchOriginalDesignAsset(template.id);
+        if (originalData?.originalAssetUrl) {
+          exportAssetUrl = originalData.originalAssetUrl;
+        }
+      } catch {
+        // Fallback to currently loaded assetUrl if offline or local copy
+      }
+    }
+
     await exportCompositeAssetToPng({
-      assetUrl,
+      assetUrl: exportAssetUrl,
       textZones: zones,
       photoSlot: template?.photoSlot || null,
       customPhotoUrl,
@@ -3162,6 +3180,7 @@ const FullInteractivePreviewModal = ({
               )}
             </div>
           </div>
+
         )}
       </header>
 
@@ -3525,6 +3544,34 @@ const FullInteractivePreviewModal = ({
               <ArrowLeft size={14} />
               <span>Back to {categoryHeading}</span>
             </button>
+
+            {template?.id && !template?.isBuiltIn && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const reason = window.prompt(
+                    "Why are you reporting this design? (e.g., copyright, inappropriate content)",
+                  );
+                  if (!reason || !reason.trim()) return;
+                  try {
+                    await reportDesign(template.id, reason.trim());
+                    window.alert("Thank you. Report submitted for Admin review.");
+                  } catch (err) {
+                    window.alert(
+                      err?.message || "Please sign in to report a design.",
+                    );
+                  }
+                }}
+                className="btn btn-sm rounded-pill border px-3 py-2 nc-micro-label"
+                style={{
+                  borderColor: "rgba(139, 38, 53, 0.45)",
+                  color: "#8B2635",
+                  backgroundColor: "rgba(255, 253, 249, 0.9)",
+                }}
+              >
+                Report Design
+              </button>
+            )}
           </div>
         </div>
       </footer>
@@ -3695,6 +3742,8 @@ const AddAssetTemplateModal = ({
   const [envelopeId, setEnvelopeId] = useState("pine");
   const [sealText, setSealText] = useState("N&C");
   const [customAssetUrl, setCustomAssetUrl] = useState("");
+  const [originalAssetUrl, setOriginalAssetUrl] = useState("");
+  const [rightsConfirmed, setRightsConfirmed] = useState(true);
   const [headlineText, setHeadlineText] = useState("You're Invited!");
   const [dateTimeText, setDateTimeText] = useState("Saturday, Dec 20 • 7:00 PM");
   const [venueText, setVenueText] = useState("THE CONSERVATORY");
@@ -3710,6 +3759,8 @@ const AddAssetTemplateModal = ({
     setEnvelopeId("pine");
     setSealText("N&C");
     setCustomAssetUrl("");
+    setOriginalAssetUrl("");
+    setRightsConfirmed(true);
     setHeadlineText("You're Invited!");
     setDateTimeText("Saturday, Dec 20 • 7:00 PM");
     setVenueText("THE CONSERVATORY");
@@ -3723,10 +3774,15 @@ const AddAssetTemplateModal = ({
   const handleAssetFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      setErrorMsg("Please choose an image smaller than 3 MB.");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setCustomAssetUrl(reader.result);
+        setErrorMsg("");
       }
     };
     reader.readAsDataURL(file);
@@ -3736,6 +3792,10 @@ const AddAssetTemplateModal = ({
     e.preventDefault();
     if (!title.trim()) {
       setErrorMsg("Please enter a template title.");
+      return;
+    }
+    if (!rightsConfirmed) {
+      setErrorMsg("Please confirm you own or created this artwork.");
       return;
     }
 
@@ -3765,6 +3825,8 @@ const AddAssetTemplateModal = ({
         defaultEnvelopeId: envelopeId,
         defaultSealText: sealText.trim() || "N&C",
         assetUrl: customAssetUrl.trim() || fallbackAsset,
+        originalAssetUrl: originalAssetUrl.trim(),
+        rightsConfirmed,
         textZones: [
           {
             id: "headline",
@@ -3881,6 +3943,7 @@ const AddAssetTemplateModal = ({
             </div>
           </div>
 
+
           <div className="mb-3">
             <label className="form-label nc-micro-label text-dark">
               Template Name *
@@ -3923,6 +3986,7 @@ const AddAssetTemplateModal = ({
             </div>
           </div>
 
+
           <div className="row g-2 mb-3">
             <div className="col-8">
               <label className="form-label nc-micro-label text-dark">
@@ -3953,6 +4017,7 @@ const AddAssetTemplateModal = ({
               />
             </div>
           </div>
+
 
           <div className="row g-2 mb-3">
             <div className="col-9">
@@ -3993,6 +4058,35 @@ const AddAssetTemplateModal = ({
                 className="form-control form-control-sm nc-input-ivory"
               />
             </div>
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label nc-micro-label text-dark">
+              Original High-Res Asset URL (Optional — Private for Buyers)
+            </label>
+            <input
+              type="text"
+              value={originalAssetUrl}
+              onChange={(e) => setOriginalAssetUrl(e.target.value)}
+              placeholder="Leave empty to use uploaded image, or paste private high-res URL"
+              className="form-control form-control-sm nc-input-ivory"
+            />
+          </div>
+
+          <div className="form-check mb-3">
+            <input
+              id="creator-rights-check"
+              type="checkbox"
+              checked={rightsConfirmed}
+              onChange={(e) => setRightsConfirmed(e.target.checked)}
+              className="form-check-input"
+            />
+            <label
+              htmlFor="creator-rights-check"
+              className="form-check-label small text-dark"
+            >
+              I confirm I created or own the rights to this artwork (new submissions are reviewed by Admin before public listing).
+            </label>
           </div>
 
           {errorMsg && (
@@ -4242,6 +4336,8 @@ function mapTemplateToApiPayload(template) {
     defaultEnvelopeId: template.defaultEnvelopeId || "pine",
     defaultSealText: template.defaultSealText || "N&C",
     assetUrl: template.assetUrl || "",
+    originalAssetUrl: template.originalAssetUrl || "",
+    rightsConfirmed: Boolean(template.rightsConfirmed ?? template.isBuiltIn ?? true),
     textZones: Array.isArray(template.textZones) ? template.textZones : [],
     photoSlot: template.photoSlot || null,
     themeColor: template.themeColor || "#1B3B2B",
@@ -4374,7 +4470,27 @@ function CategoryTemplatesPage({
           ),
         );
 
-      setTemplates([...customOnes, ...merged]);
+      let ownSubmissions = [];
+      if (getAuthToken()) {
+        try {
+          const mine = await fetchMySubmittedDesigns(controller.signal);
+          if (Array.isArray(mine)) {
+            const approvedIds = new Set(savedDesigns.map((d) => d.slotId));
+            ownSubmissions = mine
+              .filter((d) => !approvedIds.has(d.slotId) && !builtInIds.has(d.slotId))
+              .map((record, idx) =>
+                mapServerDesignToTemplate(
+                  record,
+                  INITIAL_INVITATION_TEMPLATES.length + customOnes.length + idx,
+                ),
+              );
+          }
+        } catch {
+          // Ignore if unauthenticated
+        }
+      }
+
+      setTemplates([...ownSubmissions, ...customOnes, ...merged]);
     }
 
     loadDesignsFromApi().catch((error) => {
@@ -4431,6 +4547,10 @@ function CategoryTemplatesPage({
     (template, postDownloadFn) => {
       if (typeof externalOnRequireLogin === "function") {
         externalOnRequireLogin(template, () => {
+          if (!template) {
+            if (typeof postDownloadFn === "function") postDownloadFn();
+            return;
+          }
           setPaymentModalState({
             isOpen: true,
             template,
@@ -4446,6 +4566,10 @@ function CategoryTemplatesPage({
         tier: "Atelier Member",
       };
       setInternalUser(demoUser);
+      if (!template) {
+        if (typeof postDownloadFn === "function") postDownloadFn();
+        return;
+      }
       setPaymentModalState({
         isOpen: true,
         template,
@@ -4469,8 +4593,19 @@ function CategoryTemplatesPage({
         const slug = String(template.title || "noel-invitation")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-");
+        let exportAssetUrl = template.assetUrl;
+        if (template.id && getAuthToken()) {
+          try {
+            const originalData = await fetchOriginalDesignAsset(template.id);
+            if (originalData?.originalAssetUrl) {
+              exportAssetUrl = originalData.originalAssetUrl;
+            }
+          } catch {
+            // Fallback to template.assetUrl
+          }
+        }
         await exportCompositeAssetToPng({
-          assetUrl: template.assetUrl,
+          assetUrl: exportAssetUrl,
           textZones: template.textZones,
           photoSlot: template.photoSlot || null,
           bwFilter: template.photoSlot?.bwFilter ?? true,
@@ -4557,8 +4692,12 @@ function CategoryTemplatesPage({
     );
 
     setTemplates((prev) => [savedTemplate, ...prev]);
-    setToastMessage(`Saved "${savedTemplate.title}" to online database!`);
-    setTimeout(() => setToastMessage(""), 4000);
+    setToastMessage(
+      savedRecord?.status === "pending"
+        ? `Submitted "${savedTemplate.title}" for Admin review! Track status in your Profile.`
+        : `Saved "${savedTemplate.title}" to online database!`,
+    );
+    setTimeout(() => setToastMessage(""), 5000);
   };
 
   const handleSaveCustomizedDesign = async (
@@ -4707,7 +4846,13 @@ function CategoryTemplatesPage({
 
               <button
                 type="button"
-                onClick={() => setAddModalOpen(true)}
+                onClick={() => {
+                  if (!activeUser || !getAuthToken()) {
+                    handleRequireLogin(null, () => setAddModalOpen(true));
+                    return;
+                  }
+                  setAddModalOpen(true);
+                }}
                 className="btn rounded-pill px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm nc-btn-pine"
               >
                 <Plus size={15} style={{ color: "#C5A059" }} />
@@ -4715,6 +4860,7 @@ function CategoryTemplatesPage({
               </button>
             </div>
           </div>
+
         </div>
       </header>
 

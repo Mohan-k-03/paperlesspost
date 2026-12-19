@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isValidDesignId, validateDesign } from "./designValidation.js";
+import {
+  evaluateDesignContent,
+  isValidDesignId,
+  validateDesign,
+} from "./designValidation.js";
 
 const validDesign = {
   category: "holiday",
@@ -94,4 +98,22 @@ test("rejects invalid colors, non-http video sources, and unsafe asset URLs", ()
     }).error,
     /Asset URL/,
   );
+});
+
+test("evaluates design content for blocked terms and creator rights", () => {
+  const cleanEval = evaluateDesignContent({
+    ...validDesign,
+    assetUrl: "/templates/winter.png",
+    rightsConfirmed: true,
+  });
+  assert.equal(cleanEval.passed, true);
+  assert.equal(cleanEval.warnings.length, 0);
+
+  const flaggedEval = evaluateDesignContent({
+    ...validDesign,
+    title: "Best Casino Night",
+    rightsConfirmed: false,
+  });
+  assert.equal(flaggedEval.passed, false);
+  assert.deepEqual(flaggedEval.flaggedTerms, ["casino"]);
 });

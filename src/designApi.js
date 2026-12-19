@@ -2,10 +2,43 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL || "")
   .trim()
   .replace(/\/+$/, "");
 
+const AUTH_TOKEN_KEY = "noel_co_auth_token_v1";
+
+export function getAuthToken() {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAuthToken(token) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 async function request(path, options = {}) {
+  const token = getAuthToken();
+  const headers = {
+    ...(options.headers || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, options);
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
   } catch (error) {
     if (error.name === "AbortError") throw error;
     throw new Error(
@@ -31,12 +64,60 @@ async function request(path, options = {}) {
   return body;
 }
 
+/* --- Auth & Creator Onboarding --- */
+export async function registerUser(payload) {
+  const data = await request("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
+export async function loginUser(payload) {
+  const data = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
+export function fetchCurrentUser(signal) {
+  return request("/api/auth/me", { signal });
+}
+
+export async function applyAsCreator(payload) {
+  const data = await request("/api/creator/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
+export function logoutUserSession() {
+  setAuthToken("");
+}
+
+/* --- Designs & Protected Original Content --- */
 export function fetchInvitationDesigns(signal, category) {
   const query =
     category && category !== "all"
       ? `?category=${encodeURIComponent(category)}`
       : "";
   return request(`/api/designs${query}`, { signal });
+}
+
+export function fetchMySubmittedDesigns(signal) {
+  return request("/api/designs/mine", { signal });
+}
+
+export function fetchOriginalDesignAsset(slotId) {
+  return request(`/api/designs/${encodeURIComponent(slotId)}/original`);
 }
 
 export function createInvitationDesign(design) {
@@ -69,10 +150,18 @@ export function deleteInvitationDesign(slotId) {
   });
 }
 
-export function fetchUserPurchases(email, signal) {
-  return request(`/api/purchases?email=${encodeURIComponent(email)}`, {
-    signal,
+export function reportDesign(slotId, reason) {
+  return request(`/api/designs/${encodeURIComponent(slotId)}/report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
   });
+}
+
+/* --- Purchases --- */
+export function fetchUserPurchases(email, signal) {
+  const query = email ? `?email=${encodeURIComponent(email)}` : "";
+  return request(`/api/purchases${query}`, { signal });
 }
 
 export function confirmTemplatePurchase(purchasePayload) {
@@ -80,5 +169,47 @@ export function confirmTemplatePurchase(purchasePayload) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(purchasePayload),
+  });
+}
+
+/* --- Admin Controls --- */
+export function fetchAdminOverview(signal) {
+  return request("/api/admin/overview", { signal });
+}
+
+export function fetchAdminDesigns(status = "", signal) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return request(`/api/admin/designs${query}`, { signal });
+}
+
+export function moderateAdminDesign(slotId, status, moderationNote = "") {
+  return request(`/api/admin/designs/${encodeURIComponent(slotId)}/moderate`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, moderationNote }),
+  });
+}
+
+export function fetchAdminUsers(signal) {
+  return request("/api/admin/users", { signal });
+}
+
+export function updateAdminUser(email, updates) {
+  return request(`/api/admin/users/${encodeURIComponent(email)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+}
+
+export function fetchAdminReports(signal) {
+  return request("/api/admin/reports", { signal });
+}
+
+export function resolveAdminReport(reportId, status) {
+  return request(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
   });
 }

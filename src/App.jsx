@@ -5,6 +5,16 @@ import customizeVideo2 from "./video/cards_template.mp4";
 import movingTemplateVideo from "./video/moving_template.mp4";
 import mainBackGroundVideo from "./video/christmas_video.mp4";
 // import movingTemplateVideo2 from "./video/moving_template_2.mp4";
+import AdminPanelModal from "./AdminPanelModal.jsx";
+import {
+  applyAsCreator,
+  fetchCurrentUser,
+  fetchMySubmittedDesigns,
+  getAuthToken,
+  loginUser,
+  logoutUserSession,
+  registerUser,
+} from "./designApi.js";
 import {
   AdultBirthdayPage,
   HolidayPage,
@@ -493,11 +503,30 @@ export default function App() {
   // Auth & Profile Modal States
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState("login"); // "login" | "register"
+  const [authBusy, setAuthBusy] = useState(false);
   const [user, setUser] = useState(null);
-  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+  const [loginForm, setLoginForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    wantsCreator: false,
+    studioName: "",
+    portfolioUrl: "",
+    bio: "",
+  });
   const [loginError, setLoginError] = useState("");
+  const [creatorForm, setCreatorForm] = useState({
+    studioName: "",
+    portfolioUrl: "",
+    bio: "",
+  });
+  const [creatorMsg, setCreatorMsg] = useState("");
+  const [mySubmissions, setMySubmissions] = useState([]);
   const [pendingCheckoutAction, setPendingCheckoutAction] = useState(null);
   const [purchaseRefreshTick, setPurchaseRefreshTick] = useState(0);
+  const [catalogRefreshTick, setCatalogRefreshTick] = useState(0);
 
   // Custom Upload & Greeting Card Preview States
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -554,6 +583,7 @@ export default function App() {
         setSearchOpen(false);
         setLoginModalOpen(false);
         setProfileModalOpen(false);
+        setAdminModalOpen(false);
         setUploadModalOpen(false);
         setInfoModalTab(null);
       }
@@ -561,6 +591,40 @@ export default function App() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!getAuthToken()) return;
+    const controller = new AbortController();
+    fetchCurrentUser(controller.signal)
+      .then((res) => {
+        if (res?.user) {
+          setUser({
+            ...res.user,
+            tier:
+              res.user.role === "admin"
+                ? "Administrator"
+                : res.user.role === "creator"
+                  ? "Creator Studio"
+                  : "Atelier Member",
+          });
+        }
+      })
+      .catch(() => {
+        logoutUserSession();
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!profileModalOpen || !user || !getAuthToken()) return;
+    const controller = new AbortController();
+    fetchMySubmittedDesigns(controller.signal)
+      .then((items) => {
+        if (Array.isArray(items)) setMySubmissions(items);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [profileModalOpen, user]);
 
   const handleToggleSearch = () => {
     const nextState = !searchOpen;
@@ -623,8 +687,18 @@ export default function App() {
     }
   };
 
+  const formatUserForState = (apiUser) => ({
+    ...apiUser,
+    tier:
+      apiUser.role === "admin"
+        ? "Administrator"
+        : apiUser.role === "creator"
+          ? "Creator Studio"
+          : "Atelier Member",
+  });
+
   const completeUserSignIn = (loggedInUser) => {
-    setUser(loggedInUser);
+    setUser(formatUserForState(loggedInUser));
     setLoginError("");
     setLoginModalOpen(false);
 
@@ -637,38 +711,111 @@ export default function App() {
     }
   };
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    setLoginError("");
+
     if (!loginForm.email.trim() || !loginForm.password.trim()) {
-      setLoginError(
-        "Please enter your email and password, or use Instant Demo Sign-In.",
-      );
+      setLoginError("Please enter your email and password.");
       return;
     }
-    const namePart = loginForm.email.split("@")[0];
-    const formattedName =
-      namePart.charAt(0).toUpperCase() +
-      namePart.slice(1).replace(/[._-]/g, " ");
-    completeUserSignIn({
-      name: formattedName || "Clara Vance",
-      email: loginForm.email.trim(),
-      tier: "Atelier Member",
-      savedCount: 6,
-    });
+
+    if (authMode === "register" && !loginForm.name.trim()) {
+      setLoginError("Please enter your full name to register.");
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const result =
+        authMode === "register"
+          ? await registerUser({
+              name: loginForm.name.trim(),
+              email: loginForm.email.trim(),
+              password: loginForm.password,
+              wantsCreator: loginForm.wantsCreator,
+              studioName: loginForm.studioName,
+              portfolioUrl: loginForm.portfolioUrl,
+              bio: loginForm.bio,
+            })
+          : await loginUser({
+              email: loginForm.email.trim(),
+              password: loginForm.password,
+            });
+
+      if (result?.user) {
+        completeUserSignIn(result.user);
+      }
+    } catch (err) {
+      setLoginError(err?.message || "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
-  const handleDemoLogin = () => {
-    completeUserSignIn({
-      name: "Clara Vance",
-      email: "clara.vance@noelandco.com",
-      tier: "Atelier Member",
-      savedCount: 6,
-    });
+  const handleDemoLogin = async (roleType = "creator") => {
+    setLoginError("");
+    setAuthBusy(true);
+    const demoCreds =
+      roleType === "admin"
+        ? {
+            email: "admin@noelandco.com",
+            password: "Admin@1234",
+            fallback: {
+              name: "Atelier Admin",
+              email: "admin@noelandco.com",
+              role: "admin",
+              studioName: "Noel & Co. Moderation Desk",
+            },
+          }
+        : {
+            email: "clara.vance@noelandco.com",
+            password: "Atelier@1234",
+            fallback: {
+              name: "Clara Vance",
+              email: "clara.vance@noelandco.com",
+              role: "creator",
+              studioName: "Clara Vance Paperie",
+            },
+          };
+
+    try {
+      const res = await loginUser({
+        email: demoCreds.email,
+        password: demoCreds.password,
+      });
+      if (res?.user) {
+        completeUserSignIn(res.user);
+        return;
+      }
+    } catch {
+      // Fallback to local demo user if API server is offline
+    } finally {
+      setAuthBusy(false);
+    }
+    completeUserSignIn(demoCreds.fallback);
+  };
+
+  const handleApplyCreator = async (e) => {
+    e.preventDefault();
+    setCreatorMsg("");
+    try {
+      const res = await applyAsCreator(creatorForm);
+      if (res?.user) {
+        setUser(formatUserForState(res.user));
+        setCreatorMsg("Creator studio activated! You can now upload designs.");
+      }
+    } catch (err) {
+      setCreatorMsg(err?.message || "Could not submit creator application.");
+    }
   };
 
   const handleLogout = () => {
+    logoutUserSession();
     setUser(null);
+    setMySubmissions([]);
     setProfileModalOpen(false);
+    setAdminModalOpen(false);
   };
 
   const filteredSearchSubheads = ALL_SEARCH_SUBHEADS.filter(
@@ -1326,6 +1473,23 @@ export default function App() {
 
             {/* RIGHT SECTION: Upload + Login + Profile */}
             <div className="col-4 d-flex align-items-center justify-content-end gap-2">
+              {user?.role === "admin" && (
+                <button
+                  type="button"
+                  onClick={() => setAdminModalOpen(true)}
+                  className="btn btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1"
+                  style={{
+                    backgroundColor: "#23140E",
+                    color: "#E6C77E",
+                    border: "1px solid rgba(200, 155, 60, 0.7)",
+                    fontSize: "0.78rem",
+                  }}
+                >
+                  <i className="bi bi-shield-lock" />
+                  <span className="d-none d-sm-inline">Admin</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setUploadModalOpen(true)}
@@ -1545,6 +1709,7 @@ export default function App() {
 
           {CategoryPage ? (
             <CategoryPage
+              key={`cat-${openedCategory}-${catalogRefreshTick}`}
               user={user}
               hideFooter
               onRequireLogin={(template, openPaymentModal) => {
@@ -1996,6 +2161,7 @@ export default function App() {
             <div className="container">
               <div className="noel-grid-card p-4 p-lg-5">
                 <HomeInvitationExamplesRow
+                  key={`home-examples-${catalogRefreshTick}`}
                   user={user}
                   onRequireLogin={(template, openPaymentModal) => {
                     setPendingCheckoutAction({ template, openPaymentModal });
@@ -2401,6 +2567,41 @@ export default function App() {
                 </div>
 
                 <div className="modal-body p-4">
+                  <div className="btn-group w-100 mb-3" role="group">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("login");
+                        setLoginError("");
+                      }}
+                      className="btn btn-sm fw-semibold"
+                      style={{
+                        backgroundColor:
+                          authMode === "login" ? "#23140E" : "#FFFFFF",
+                        color: authMode === "login" ? "#E6C77E" : "#23140E",
+                        border: "1px solid rgba(200, 155, 60, 0.5)",
+                      }}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("register");
+                        setLoginError("");
+                      }}
+                      className="btn btn-sm fw-semibold"
+                      style={{
+                        backgroundColor:
+                          authMode === "register" ? "#23140E" : "#FFFFFF",
+                        color: authMode === "register" ? "#E6C77E" : "#23140E",
+                        border: "1px solid rgba(200, 155, 60, 0.5)",
+                      }}
+                    >
+                      Create Account / Join as Creator
+                    </button>
+                  </div>
+
                   {pendingCheckoutAction?.template && (
                     <div className="alert alert-warning py-2 px-3 small mb-3">
                       Sign in to unlock and download{" "}
@@ -2409,9 +2610,26 @@ export default function App() {
                   )}
 
                   <form onSubmit={handleLoginSubmit} noValidate>
+                    {authMode === "register" && (
+                      <div className="mb-3">
+                        <label className="form-label small fw-semibold">
+                          Full Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={loginForm.name}
+                          onChange={(e) =>
+                            setLoginForm({ ...loginForm, name: e.target.value })
+                          }
+                          placeholder="Clara Vance"
+                          className="form-control"
+                        />
+                      </div>
+                    )}
+
                     <div className="mb-3">
                       <label className="form-label small fw-semibold">
-                        Email Address
+                        Email Address *
                       </label>
                       <input
                         type="email"
@@ -2426,7 +2644,7 @@ export default function App() {
 
                     <div className="mb-3">
                       <label className="form-label small fw-semibold">
-                        Password
+                        Password * {authMode === "register" && "(min 6 chars)"}
                       </label>
                       <input
                         type="password"
@@ -2442,15 +2660,82 @@ export default function App() {
                       />
                     </div>
 
+                    {authMode === "register" && (
+                      <div className="p-3 rounded-3 bg-white border mb-3">
+                        <div className="form-check">
+                          <input
+                            id="join-creator-check"
+                            type="checkbox"
+                            checked={loginForm.wantsCreator}
+                            onChange={(e) =>
+                              setLoginForm({
+                                ...loginForm,
+                                wantsCreator: e.target.checked,
+                              })
+                            }
+                            className="form-check-input"
+                          />
+                          <label
+                            htmlFor="join-creator-check"
+                            className="form-check-label small fw-semibold"
+                          >
+                            Join as a Creator / Contributor (publish custom designs)
+                          </label>
+                        </div>
+
+                        {loginForm.wantsCreator && (
+                          <div className="mt-2 d-flex flex-column gap-2">
+                            <input
+                              type="text"
+                              placeholder="Studio / Brand Name"
+                              value={loginForm.studioName}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  studioName: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm"
+                            />
+                            <input
+                              type="url"
+                              placeholder="Portfolio URL (optional)"
+                              value={loginForm.portfolioUrl}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  portfolioUrl: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Short bio / design style"
+                              value={loginForm.bio}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  bio: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {loginError && (
                       <div className="alert alert-danger py-2 small">
                         {loginError}
                       </div>
                     )}
 
-                    <div className="d-grid gap-2 mt-4">
+                    <div className="d-grid gap-2 mt-3">
                       <button
                         type="submit"
+                        disabled={authBusy}
                         className="btn fw-semibold py-2"
                         style={{
                           backgroundColor: "#8B1E24",
@@ -2458,26 +2743,47 @@ export default function App() {
                           borderRadius: "10px",
                         }}
                       >
-                        Sign In
+                        {authBusy
+                          ? "Please wait..."
+                          : authMode === "register"
+                            ? "Create Account"
+                            : "Sign In"}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={handleDemoLogin}
-                        className="btn fw-semibold py-2"
-                        style={{
-                          backgroundColor: "#FFFFFF",
-                          color: "#23140E",
-                          border: "1px solid rgba(200, 155, 60, 0.65)",
-                          borderRadius: "10px",
-                        }}
-                      >
-                        <i
-                          className="bi bi-stars me-1"
-                          style={{ color: "#C89B3C" }}
-                        />
-                        Instant Demo Sign-In (Clara Vance)
-                      </button>
+                      <div className="row g-2">
+                        <div className="col-6">
+                          <button
+                            type="button"
+                            disabled={authBusy}
+                            onClick={() => handleDemoLogin("creator")}
+                            className="btn btn-sm w-100 fw-semibold py-2"
+                            style={{
+                              backgroundColor: "#FFFFFF",
+                              color: "#23140E",
+                              border: "1px solid rgba(200, 155, 60, 0.65)",
+                              borderRadius: "10px",
+                            }}
+                          >
+                            Demo Creator
+                          </button>
+                        </div>
+                        <div className="col-6">
+                          <button
+                            type="button"
+                            disabled={authBusy}
+                            onClick={() => handleDemoLogin("admin")}
+                            className="btn btn-sm w-100 fw-semibold py-2"
+                            style={{
+                              backgroundColor: "#23140E",
+                              color: "#E6C77E",
+                              border: "1px solid rgba(200, 155, 60, 0.65)",
+                              borderRadius: "10px",
+                            }}
+                          >
+                            Demo Admin
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </form>
                 </div>
@@ -2524,33 +2830,154 @@ export default function App() {
                 <div className="modal-body p-4">
                   {user ? (
                     <div>
-                      <div className="d-flex align-items-center gap-3 p-3 rounded-4 bg-white border mb-4">
-                        <div
-                          className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
-                          style={{
-                            width: "54px",
-                            height: "54px",
-                            backgroundColor: "#8B1E24",
-                            color: "#FAF6F0",
-                            fontSize: "1.2rem",
-                          }}
-                        >
-                          {user.name.charAt(0)}
-                        </div>
-                        <div>
-                          <h6 className="fw-bold mb-0">{user.name}</h6>
-                          <div className="small text-muted">{user.email}</div>
-                          <span
-                            className="badge mt-1"
+                      <div className="d-flex align-items-center justify-content-between gap-3 p-3 rounded-4 bg-white border mb-4">
+                        <div className="d-flex align-items-center gap-3">
+                          <div
+                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
                             style={{
-                              backgroundColor: "#C89B3C",
-                              color: "#23140E",
+                              width: "54px",
+                              height: "54px",
+                              backgroundColor: "#8B1E24",
+                              color: "#FAF6F0",
+                              fontSize: "1.2rem",
                             }}
                           >
-                            {user.tier}
-                          </span>
+                            {user.name.charAt(0)}
+                          </div>
+                          <div>
+                            <h6 className="fw-bold mb-0">{user.name}</h6>
+                            <div className="small text-muted">{user.email}</div>
+                            <div className="d-flex flex-wrap gap-1 mt-1">
+                              <span
+                                className="badge"
+                                style={{
+                                  backgroundColor: "#C89B3C",
+                                  color: "#23140E",
+                                }}
+                              >
+                                {user.tier}
+                              </span>
+                              {user.studioName && (
+                                <span className="badge bg-light text-dark border">
+                                  {user.studioName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
+
+                        {user.role === "admin" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProfileModalOpen(false);
+                              setAdminModalOpen(true);
+                            }}
+                            className="btn btn-sm rounded-pill px-3 fw-semibold"
+                            style={{
+                              backgroundColor: "#23140E",
+                              color: "#E6C77E",
+                            }}
+                          >
+                            Open Admin Panel
+                          </button>
+                        )}
                       </div>
+
+                      {user.role === "user" && (
+                        <div className="p-3 rounded-4 bg-white border mb-4">
+                          <h6
+                            className="text-uppercase fw-bold mb-2"
+                            style={{ fontSize: "0.72rem", color: "#8B1E24" }}
+                          >
+                            Become a Creator / Contributor
+                          </h6>
+                          <form onSubmit={handleApplyCreator} className="d-flex flex-column gap-2">
+                            <input
+                              type="text"
+                              placeholder="Studio Name *"
+                              value={creatorForm.studioName}
+                              onChange={(e) =>
+                                setCreatorForm({
+                                  ...creatorForm,
+                                  studioName: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm"
+                              required
+                            />
+                            <input
+                              type="url"
+                              placeholder="Portfolio URL (optional)"
+                              value={creatorForm.portfolioUrl}
+                              onChange={(e) =>
+                                setCreatorForm({
+                                  ...creatorForm,
+                                  portfolioUrl: e.target.value,
+                                })
+                              }
+                              className="form-control form-control-sm"
+                            />
+                            <button
+                              type="submit"
+                              className="btn btn-sm fw-semibold align-self-start px-3"
+                              style={{
+                                backgroundColor: "#23140E",
+                                color: "#FAF6F0",
+                              }}
+                            >
+                              Activate Creator Studio
+                            </button>
+                            {creatorMsg && (
+                              <div className="small text-success fw-semibold">
+                                {creatorMsg}
+                              </div>
+                            )}
+                          </form>
+                        </div>
+                      )}
+
+                      {mySubmissions.length > 0 && (
+                        <div className="mb-4">
+                          <h6
+                            className="text-uppercase fw-bold mb-2"
+                            style={{ fontSize: "0.72rem", color: "#8B1E24" }}
+                          >
+                            My Submitted Designs ({mySubmissions.length})
+                          </h6>
+                          <ul className="list-group">
+                            {mySubmissions.map((sub) => (
+                              <li
+                                key={sub.slotId}
+                                className="list-group-item d-flex justify-content-between align-items-center"
+                              >
+                                <div>
+                                  <div className="fw-semibold small">
+                                    {sub.title}
+                                  </div>
+                                  <div
+                                    className="text-muted"
+                                    style={{ fontSize: "0.72rem" }}
+                                  >
+                                    {sub.moderationNote || "Submitted"}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`badge text-uppercase ${
+                                    sub.status === "rejected"
+                                      ? "bg-danger"
+                                      : sub.status === "pending"
+                                        ? "bg-warning text-dark"
+                                        : "bg-success"
+                                  }`}
+                                >
+                                  {sub.status || "approved"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
 
                       <h6
                         className="text-uppercase fw-bold mb-2"
@@ -3146,6 +3573,12 @@ export default function App() {
           </div>
         </>
       )}
+      <AdminPanelModal
+        isOpen={adminModalOpen}
+        user={user}
+        onClose={() => setAdminModalOpen(false)}
+        onDesignsUpdated={() => setCatalogRefreshTick((t) => t + 1)}
+      />
     </div>
   );
 }

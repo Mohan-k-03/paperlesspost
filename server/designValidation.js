@@ -9,6 +9,45 @@ const VALID_CATEGORIES = new Set([
 const DESIGN_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
 const HEX_COLOR = /^#[\da-f]{6}$/i;
 const MAX_ASSET_URL_LENGTH = 4_000_000;
+const BLOCKED_CONTENT_TERMS = [
+  "casino",
+  "porn",
+  "xxx",
+  "viagra",
+  "crypto-scam",
+  "phishing",
+];
+
+export function evaluateDesignContent(design) {
+  const textCorpus = [
+    design.title,
+    design.editionLabel,
+    design.description,
+    ...(design.tags || []),
+    ...(design.textZones || []).map((zone) => zone.value),
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const flaggedTerms = BLOCKED_CONTENT_TERMS.filter((term) =>
+    textCorpus.includes(term),
+  );
+  const hasAsset = Boolean(design.assetUrl || design.originalAssetUrl);
+  const warnings = [];
+  if (!hasAsset) {
+    warnings.push("No custom background asset image provided.");
+  }
+  if (!design.rightsConfirmed && !design.isBuiltIn) {
+    warnings.push("Creator rights confirmation not checked.");
+  }
+
+  return {
+    passed: flaggedTerms.length === 0,
+    flaggedTerms,
+    warnings,
+    hasAsset,
+  };
+}
 
 export function isValidDesignId(slotId) {
   return typeof slotId === "string" && DESIGN_ID_PATTERN.test(slotId.trim());
@@ -228,6 +267,21 @@ export function validateDesign(slotId, body) {
     };
   }
 
+  const originalAssetUrl =
+    body.originalAssetUrl === undefined ? "" : body.originalAssetUrl;
+  if (
+    typeof originalAssetUrl !== "string" ||
+    originalAssetUrl.length > MAX_ASSET_URL_LENGTH
+  ) {
+    return { error: "Original asset URL exceeds maximum allowed size." };
+  }
+  if (!isSafeAssetUrl(originalAssetUrl.trim())) {
+    return {
+      error:
+        "Original asset URL must be an http/https URL, relative path, or image data URI.",
+    };
+  }
+
   const rawTextZones = body.textZones === undefined ? [] : body.textZones;
   if (!Array.isArray(rawTextZones) || rawTextZones.length > 20) {
     return { error: "textZones must be an array of at most 20 zones." };
@@ -260,6 +314,8 @@ export function validateDesign(slotId, body) {
       defaultEnvelopeId: defaultEnvelopeId.trim(),
       defaultSealText: defaultSealText.trim(),
       assetUrl: assetUrl.trim(),
+      originalAssetUrl: originalAssetUrl.trim(),
+      rightsConfirmed: Boolean(body.rightsConfirmed ?? body.isBuiltIn),
       textZones,
       photoSlot: photoSlotResult.value,
       themeColor,
