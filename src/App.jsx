@@ -2538,7 +2538,7 @@ export default function App() {
             onClick={() => setLoginModalOpen(false)}
           >
             <div
-              className="modal-dialog modal-dialog-centered"
+              className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -2809,7 +2809,7 @@ export default function App() {
             onClick={() => setProfileModalOpen(false)}
           >
             <div
-              className="modal-dialog modal-dialog-centered"
+              className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
               onClick={(e) => e.stopPropagation()}
             >
               <div
@@ -3094,7 +3094,7 @@ export default function App() {
             onClick={() => setUploadModalOpen(false)}
           >
             <div
-              className="modal-dialog modal-dialog-centered"
+              className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
               onClick={(e) => e.stopPropagation()}
             >
               <div

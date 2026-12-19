@@ -30,7 +30,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT / API_PORT must be a valid TCP port.");
 }
 
-const host = process.env.API_HOST?.trim() || "0.0.0.0";
+const host =
+  process.env.API_HOST?.trim() || (process.env.PORT ? "0.0.0.0" : "127.0.0.1");
 const allowedOrigins = (process.env.CORS_ORIGIN || "*")
   .split(",")
   .map((origin) => origin.trim())
