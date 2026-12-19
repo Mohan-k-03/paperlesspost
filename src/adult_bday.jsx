@@ -1780,6 +1780,15 @@ async function exportCompositeAssetToPng({
  * Renders the exact same composite layer stack at any container size (mini
  * envelope card, full interactive stage, or quick preview).
  */
+const CARD_WATERMARK_URI = `data:image/svg+xml;utf8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180">
+  <g transform="rotate(-28 120 90)">
+    <text x="120" y="78" text-anchor="middle" fill="#8B2635" fill-opacity="0.16" stroke="#FAF7F2" stroke-opacity="0.22" stroke-width="0.6" font-family="Georgia, serif" font-size="14" font-weight="700" letter-spacing="2.4">NOEL &amp; CO.</text>
+    <text x="120" y="98" text-anchor="middle" fill="#C5A059" fill-opacity="0.22" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="3">PREVIEW ONLY</text>
+  </g>
+</svg>
+`)}`;
+
 const LayeredAssetCard = ({
   assetUrl,
   textZones = [],
@@ -1787,6 +1796,7 @@ const LayeredAssetCard = ({
   customPhotoUrl = "",
   bwFilter = true,
   activeZoneId = null,
+  showWatermark = true,
   onSelectZone,
 }) => {
   const containerRef = useRef(null);
@@ -1888,6 +1898,35 @@ const LayeredAssetCard = ({
           </div>
         );
       })}
+
+      {/* Layer D: Protective Watermark for Unpurchased Designs */}
+      {showWatermark && (
+        <div
+          aria-hidden="true"
+          className="position-absolute top-0 start-0 w-100 h-100 nc-no-pointer"
+          style={{
+            backgroundImage: `url("${CARD_WATERMARK_URI}")`,
+            backgroundRepeat: "repeat",
+            backgroundSize: `${Math.max(96, Math.round(170 * scale))}px auto`,
+            zIndex: 4,
+          }}
+        >
+          <div
+            className="position-absolute bottom-0 end-0 m-2 px-2 py-1 rounded-pill"
+            style={{
+              backgroundColor: "rgba(35, 20, 14, 0.62)",
+              border: "1px solid rgba(230, 199, 126, 0.55)",
+              color: "#FAF6F0",
+              fontSize: `${Math.max(7, Math.round(9 * scale))}px`,
+              fontWeight: 700,
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+            }}
+          >
+            Noel &amp; Co. Preview
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -2053,6 +2092,7 @@ const LiveEnvelopeGridPreview = ({
               textZones={template.textZones}
               photoSlot={template.photoSlot}
               bwFilter={template.photoSlot?.bwFilter ?? true}
+              showWatermark={!isPurchased}
             />
           </div>
 
@@ -3265,6 +3305,7 @@ const FullInteractivePreviewModal = ({
                     photoSlot={template?.photoSlot}
                     customPhotoUrl={customPhotoUrl}
                     bwFilter={bwFilter}
+                    showWatermark={!isPurchased}
                   />
                 </div>
 
@@ -3386,6 +3427,7 @@ const FullInteractivePreviewModal = ({
                   photoSlot={template?.photoSlot}
                   customPhotoUrl={customPhotoUrl}
                   bwFilter={bwFilter}
+                  showWatermark={!isPurchased}
                   activeZoneId={showCustomizer ? activeZoneId : null}
                   onSelectZone={(zId) => {
                     setShowCustomizer(true);

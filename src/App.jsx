@@ -414,7 +414,7 @@ function CategoryInvitationPage({ category, collection, onBack }) {
               }}
             >
               <div
-                className="p-4 p-md-5 text-center shadow-sm"
+                className="position-relative overflow-hidden p-4 p-md-5 text-center shadow-sm"
                 style={{
                   minHeight: 340,
                   border: "1px solid rgba(200, 155, 60, 0.75)",
@@ -426,6 +426,15 @@ function CategoryInvitationPage({ category, collection, onBack }) {
                   justifyContent: "center",
                 }}
               >
+                <div
+                  aria-hidden="true"
+                  className="position-absolute top-0 start-0 w-100 h-100"
+                  style={{
+                    pointerEvents: "none",
+                    backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="220" height="160" viewBox="0 0 220 160"><g transform="rotate(-28 110 80)"><text x="110" y="72" text-anchor="middle" fill="#8B1E24" fill-opacity="0.14" font-family="Georgia,serif" font-size="13" font-weight="700" letter-spacing="2">NOEL &amp; CO.</text><text x="110" y="92" text-anchor="middle" fill="#C89B3C" fill-opacity="0.2" font-family="sans-serif" font-size="8.5" font-weight="700" letter-spacing="2.5">PREVIEW ONLY</text></g></svg>')}")`,
+                    backgroundRepeat: "repeat",
+                  }}
+                />
                 <span
                   className="d-inline-flex align-items-center justify-content-center rounded-circle mb-4"
                   style={{
