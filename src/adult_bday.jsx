@@ -3695,7 +3695,7 @@ const DemoPaymentModal = ({
             1080 &times; 1440 px Composite PNG &bull; Unlimited Re-downloads
           </div>
           <div className="small mt-2 pt-2 border-top text-muted">
-            Licensed to: <strong>{user.name}</strong> ({user.email})
+            Licensed to: <strong>{user.name}</strong> ({user.email || user.phone})
           </div>
         </div>
 
@@ -4547,17 +4547,18 @@ function CategoryTemplatesPage({
   }, []);
 
   useEffect(() => {
-    if (!activeUser?.email) {
+    const actorKey = activeUser?.email || activeUser?.phone;
+    if (!actorKey) {
       setPurchasedIds([]);
       return;
     }
 
-    const localRecords = readLocalPurchases(activeUser.email);
+    const localRecords = readLocalPurchases(actorKey);
     const localIds = localRecords.map((r) => r.templateId);
     setPurchasedIds(localIds);
 
     const controller = new AbortController();
-    fetchUserPurchases(activeUser.email, controller.signal)
+    fetchUserPurchases(actorKey, controller.signal)
       .then((serverRecords) => {
         if (!Array.isArray(serverRecords)) return;
         const merged = Array.from(
@@ -4568,7 +4569,7 @@ function CategoryTemplatesPage({
       .catch(() => {});
 
     return () => controller.abort();
-  }, [activeUser?.email]);
+  }, [activeUser?.email, activeUser?.phone]);
 
   const categoryTemplates =
     category === "all"
@@ -4670,12 +4671,13 @@ function CategoryTemplatesPage({
   );
 
   const handleConfirmDemoPayment = async (template, paymentMethod) => {
-    if (!activeUser?.email) return;
+    const actorKey = activeUser?.email || activeUser?.phone;
+    if (!actorKey) return;
 
     await new Promise((r) => setTimeout(r, 450));
 
     const purchaseRecord = {
-      userEmail: activeUser.email.toLowerCase(),
+      userEmail: actorKey.toLowerCase(),
       templateId: template.id,
       templateTitle: template.title,
       category: template.category,
@@ -4684,7 +4686,7 @@ function CategoryTemplatesPage({
       paidAt: new Date().toISOString(),
     };
 
-    writeLocalPurchase(activeUser.email, purchaseRecord);
+    writeLocalPurchase(actorKey, purchaseRecord);
 
     try {
       await confirmTemplatePurchase(purchaseRecord);
@@ -5074,15 +5076,16 @@ export function HomeInvitationExamplesRow({
   }, []);
 
   useEffect(() => {
-    if (!user?.email) {
+    const actorKey = user?.email || user?.phone;
+    if (!actorKey) {
       setPurchasedIds([]);
       return;
     }
-    const localIds = readLocalPurchases(user.email).map((r) => r.templateId);
+    const localIds = readLocalPurchases(actorKey).map((r) => r.templateId);
     setPurchasedIds(localIds);
 
     const controller = new AbortController();
-    fetchUserPurchases(user.email, controller.signal)
+    fetchUserPurchases(actorKey, controller.signal)
       .then((serverRecords) => {
         if (!Array.isArray(serverRecords)) return;
         setPurchasedIds(
@@ -5093,7 +5096,7 @@ export function HomeInvitationExamplesRow({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [user?.email]);
+  }, [user?.email, user?.phone]);
 
   const filteredTemplates =
     selectedCat === "all"
@@ -5148,11 +5151,12 @@ export function HomeInvitationExamplesRow({
   );
 
   const handleConfirmPayment = async (template, paymentMethod) => {
-    if (!user?.email) return;
+    const actorKey = user?.email || user?.phone;
+    if (!actorKey) return;
     await new Promise((r) => setTimeout(r, 450));
 
     const purchaseRecord = {
-      userEmail: user.email.toLowerCase(),
+      userEmail: actorKey.toLowerCase(),
       templateId: template.id,
       templateTitle: template.title,
       category: template.category,
@@ -5161,7 +5165,7 @@ export function HomeInvitationExamplesRow({
       paidAt: new Date().toISOString(),
     };
 
-    writeLocalPurchase(user.email, purchaseRecord);
+    writeLocalPurchase(actorKey, purchaseRecord);
     try {
       await confirmTemplatePurchase(purchaseRecord);
     } catch {}

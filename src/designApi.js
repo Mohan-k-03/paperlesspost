@@ -89,6 +89,43 @@ export function fetchCurrentUser(signal) {
   return request("/api/auth/me", { signal });
 }
 
+export function fetchGoogleAuthStatus(signal) {
+  return request("/api/auth/google/status", { signal });
+}
+
+export function fetchOtpStatus(signal) {
+  return request("/api/auth/otp/status", { signal });
+}
+
+export function requestOtpCode(payload) {
+  return request("/api/auth/otp/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function verifyOtpCode(payload) {
+  const data = await request("/api/auth/otp/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
+export function getGoogleOAuthStartUrl({ wantsCreator = false } = {}) {
+  const params = new URLSearchParams();
+  if (typeof window !== "undefined") {
+    params.set("redirectOrigin", window.location.origin);
+  }
+  if (wantsCreator) {
+    params.set("wantsCreator", "1");
+  }
+  return `${API_BASE_URL}/api/auth/google?${params.toString()}`;
+}
+
 export async function applyAsCreator(payload) {
   const data = await request("/api/creator/apply", {
     method: "POST",

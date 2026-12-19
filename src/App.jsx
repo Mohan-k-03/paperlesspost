@@ -9,11 +9,17 @@ import AdminPanelModal from "./AdminPanelModal.jsx";
 import {
   applyAsCreator,
   fetchCurrentUser,
+  fetchGoogleAuthStatus,
   fetchMySubmittedDesigns,
+  fetchOtpStatus,
   getAuthToken,
+  getGoogleOAuthStartUrl,
   loginUser,
   logoutUserSession,
   registerUser,
+  requestOtpCode,
+  setAuthToken,
+  verifyOtpCode,
 } from "./designApi.js";
 import {
   AdultBirthdayPage,
@@ -533,6 +539,28 @@ export default function App() {
   });
   const [creatorMsg, setCreatorMsg] = useState("");
   const [mySubmissions, setMySubmissions] = useState([]);
+  const [googleOAuthStatus, setGoogleOAuthStatus] = useState({
+    checked: false,
+    configured: false,
+    redirectUri: "",
+  });
+  const [otpStatus, setOtpStatus] = useState({
+    checked: false,
+    emailConfigured: false,
+    smsConfigured: false,
+    emailProvider: "unconfigured",
+    smsProvider: "unconfigured",
+  });
+  const [otpForm, setOtpForm] = useState({
+    channel: "email", // "email" | "sms"
+    identifier: "",
+    otp: "",
+    name: "",
+    wantsCreator: false,
+    studioName: "",
+  });
+  const [otpSentInfo, setOtpSentInfo] = useState(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [pendingCheckoutAction, setPendingCheckoutAction] = useState(null);
   const [purchaseRefreshTick, setPurchaseRefreshTick] = useState(0);
   const [catalogRefreshTick, setCatalogRefreshTick] = useState(0);
@@ -602,6 +630,33 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const oauthToken = params.get("oauthToken");
+      const oauthError = params.get("oauthError");
+
+      if (oauthToken) {
+        setAuthToken(oauthToken);
+        params.delete("oauthToken");
+        const cleanQuery = params.toString();
+        window.history.replaceState(
+          {},
+          "",
+          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`,
+        );
+      } else if (oauthError) {
+        setLoginError(oauthError);
+        setLoginModalOpen(true);
+        params.delete("oauthError");
+        const cleanQuery = params.toString();
+        window.history.replaceState(
+          {},
+          "",
+          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`,
+        );
+      }
+    }
+
     if (!getAuthToken()) return;
     const controller = new AbortController();
     fetchCurrentUser(controller.signal)
@@ -623,6 +678,47 @@ export default function App() {
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!loginModalOpen) return;
+    const controller = new AbortController();
+    fetchGoogleAuthStatus(controller.signal)
+      .then((status) => {
+        setGoogleOAuthStatus({
+          checked: true,
+          configured: Boolean(status?.configured),
+          redirectUri: status?.redirectUri || "",
+        });
+      })
+      .catch(() => {
+        setGoogleOAuthStatus({
+          checked: true,
+          configured: false,
+          redirectUri: "",
+        });
+      });
+
+    fetchOtpStatus(controller.signal)
+      .then((status) => {
+        setOtpStatus({
+          checked: true,
+          emailConfigured: Boolean(status?.emailConfigured),
+          smsConfigured: Boolean(status?.smsConfigured),
+          emailProvider: status?.emailProvider || "unconfigured",
+          smsProvider: status?.smsProvider || "unconfigured",
+        });
+      })
+      .catch(() => {
+        setOtpStatus((prev) => ({ ...prev, checked: true }));
+      });
+    return () => controller.abort();
+  }, [loginModalOpen]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setTimeout(() => setOtpCooldown((sec) => sec - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
 
   useEffect(() => {
     if (!profileModalOpen || !user || !getAuthToken()) return;
@@ -805,6 +901,62 @@ export default function App() {
     completeUserSignIn(demoCreds.fallback);
   };
 
+  const handleSendOtp = async () => {
+    setLoginError("");
+    if (!otpForm.identifier.trim()) {
+      setLoginError(
+        otpForm.channel === "email"
+          ? "Please enter your email address."
+          : "Please enter your mobile number (e.g., +919876543210).",
+      );
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const res = await requestOtpCode({
+        channel: otpForm.channel,
+        identifier: otpForm.identifier.trim(),
+      });
+      setOtpSentInfo(res);
+      setOtpCooldown(45);
+    } catch (err) {
+      setLoginError(err?.message || "Could not send OTP.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setLoginError("");
+    if (!otpForm.identifier.trim() || !/^\d{6}$/.test(otpForm.otp.trim())) {
+      setLoginError("Please enter the 6-digit OTP code sent to you.");
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const res = await verifyOtpCode({
+        channel: otpForm.channel,
+        identifier: otpForm.identifier.trim(),
+        otp: otpForm.otp.trim(),
+        name: otpForm.name.trim(),
+        wantsCreator: otpForm.wantsCreator,
+        studioName: otpForm.studioName.trim(),
+      });
+      if (res?.user) {
+        setOtpSentInfo(null);
+        setOtpForm((prev) => ({ ...prev, otp: "" }));
+        completeUserSignIn(res.user);
+      }
+    } catch (err) {
+      setLoginError(err?.message || "Invalid or expired OTP.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleApplyCreator = async (e) => {
     e.preventDefault();
     setCreatorMsg("");
@@ -836,7 +988,9 @@ export default function App() {
   const currentCollection =
     COLLECTION_CATALOG[activeCategory] || COLLECTION_CATALOG["Christmas Party"];
 
-  const userUnlockedList = user ? getSavedUserPurchases(user.email) : [];
+  const userUnlockedList = user
+    ? getSavedUserPurchases(user.email || user.phone)
+    : [];
   void purchaseRefreshTick;
 
   const CategoryPage = openedCategory
@@ -2596,6 +2750,22 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
+                        setAuthMode("otp");
+                        setLoginError("");
+                      }}
+                      className="btn btn-sm fw-semibold"
+                      style={{
+                        backgroundColor:
+                          authMode === "otp" ? "#23140E" : "#FFFFFF",
+                        color: authMode === "otp" ? "#E6C77E" : "#23140E",
+                        border: "1px solid rgba(200, 155, 60, 0.5)",
+                      }}
+                    >
+                      OTP (Email / SMS)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setAuthMode("register");
                         setLoginError("");
                       }}
@@ -2607,7 +2777,7 @@ export default function App() {
                         border: "1px solid rgba(200, 155, 60, 0.5)",
                       }}
                     >
-                      Create Account / Join as Creator
+                      Create Account
                     </button>
                   </div>
 
@@ -2618,6 +2788,207 @@ export default function App() {
                     </div>
                   )}
 
+                  {authMode === "otp" ? (
+                    <form onSubmit={handleVerifyOtp} noValidate>
+                      <div className="d-flex gap-2 mb-3">
+                        {[
+                          {
+                            id: "email",
+                            label: "Email OTP",
+                            ready: otpStatus.emailConfigured,
+                          },
+                          {
+                            id: "sms",
+                            label: "Mobile SMS OTP",
+                            ready: otpStatus.smsConfigured,
+                          },
+                        ].map((ch) => (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            onClick={() => {
+                              setOtpForm((prev) => ({
+                                ...prev,
+                                channel: ch.id,
+                                identifier: "",
+                                otp: "",
+                              }));
+                              setOtpSentInfo(null);
+                              setLoginError("");
+                            }}
+                            className="btn btn-sm flex-grow-1 fw-semibold d-flex align-items-center justify-content-center gap-1"
+                            style={{
+                              backgroundColor:
+                                otpForm.channel === ch.id
+                                  ? "#8B1E24"
+                                  : "#FFFFFF",
+                              color:
+                                otpForm.channel === ch.id
+                                  ? "#FFFFFF"
+                                  : "#23140E",
+                              border: "1px solid rgba(200, 155, 60, 0.6)",
+                              borderRadius: "10px",
+                            }}
+                          >
+                            <span>{ch.label}</span>
+                            {otpStatus.checked && (
+                              <span
+                                className="badge rounded-pill"
+                                style={{
+                                  fontSize: "0.58rem",
+                                  backgroundColor: ch.ready
+                                    ? "#198754"
+                                    : "#6c757d",
+                                  color: "#FFFFFF",
+                                }}
+                              >
+                                {ch.ready ? "Live" : "Setup"}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="mb-3">
+                        <label className="form-label small fw-semibold">
+                          {otpForm.channel === "email"
+                            ? "Email Address *"
+                            : "Mobile Number (with country code) *"}
+                        </label>
+                        <div className="input-group">
+                          <input
+                            type={otpForm.channel === "email" ? "email" : "tel"}
+                            value={otpForm.identifier}
+                            onChange={(e) =>
+                              setOtpForm({
+                                ...otpForm,
+                                identifier: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              otpForm.channel === "email"
+                                ? "clara@example.com"
+                                : "+919876543210"
+                            }
+                            className="form-control"
+                          />
+                          <button
+                            type="button"
+                            disabled={authBusy || otpCooldown > 0}
+                            onClick={handleSendOtp}
+                            className="btn fw-semibold"
+                            style={{
+                              backgroundColor: "#23140E",
+                              color: "#E6C77E",
+                            }}
+                          >
+                            {otpCooldown > 0
+                              ? `Resend (${otpCooldown}s)`
+                              : otpSentInfo
+                                ? "Resend OTP"
+                                : "Send OTP"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {otpSentInfo && (
+                        <div className="alert alert-success py-2 px-3 small mb-3">
+                          6-digit OTP sent to{" "}
+                          <strong>{otpSentInfo.identifier}</strong> via{" "}
+                          <strong>{otpSentInfo.provider}</strong>. Expires in 5
+                          minutes.
+                        </div>
+                      )}
+
+                      <div className="mb-3">
+                        <label className="form-label small fw-semibold">
+                          6-Digit OTP Code *
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otpForm.otp}
+                          onChange={(e) =>
+                            setOtpForm({
+                              ...otpForm,
+                              otp: e.target.value.replace(/\D/g, "").slice(0, 6),
+                            })
+                          }
+                          placeholder="123456"
+                          className="form-control text-center fw-bold"
+                          style={{ letterSpacing: "0.35em", fontSize: "1.1rem" }}
+                        />
+                      </div>
+
+                      <div className="p-3 rounded-3 bg-white border mb-3">
+                        <input
+                          type="text"
+                          placeholder="Your Name (for new accounts)"
+                          value={otpForm.name}
+                          onChange={(e) =>
+                            setOtpForm({ ...otpForm, name: e.target.value })
+                          }
+                          className="form-control form-control-sm mb-2"
+                        />
+                        <div className="form-check">
+                          <input
+                            id="otp-creator-check"
+                            type="checkbox"
+                            checked={otpForm.wantsCreator}
+                            onChange={(e) =>
+                              setOtpForm({
+                                ...otpForm,
+                                wantsCreator: e.target.checked,
+                              })
+                            }
+                            className="form-check-input"
+                          />
+                          <label
+                            htmlFor="otp-creator-check"
+                            className="form-check-label small fw-semibold"
+                          >
+                            Join as Creator / Contributor
+                          </label>
+                        </div>
+                        {otpForm.wantsCreator && (
+                          <input
+                            type="text"
+                            placeholder="Studio / Brand Name"
+                            value={otpForm.studioName}
+                            onChange={(e) =>
+                              setOtpForm({
+                                ...otpForm,
+                                studioName: e.target.value,
+                              })
+                            }
+                            className="form-control form-control-sm mt-2"
+                          />
+                        )}
+                      </div>
+
+                      {loginError && (
+                        <div className="alert alert-danger py-2 small">
+                          {loginError}
+                        </div>
+                      )}
+
+                      <div className="d-grid">
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="btn fw-semibold py-2"
+                          style={{
+                            backgroundColor: "#8B1E24",
+                            color: "#FFFFFF",
+                            borderRadius: "10px",
+                          }}
+                        >
+                          {authBusy ? "Verifying..." : "Verify OTP & Sign In"}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
                   <form onSubmit={handleLoginSubmit} noValidate>
                     {authMode === "register" && (
                       <div className="mb-3">
@@ -2759,6 +3130,57 @@ export default function App() {
                             : "Sign In"}
                       </button>
 
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => {
+                          if (!googleOAuthStatus.configured) {
+                            setLoginError(
+                              `Google OAuth needs GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env (Redirect URI: ${googleOAuthStatus.redirectUri || `${window.location.origin}/api/auth/google/callback`}).`,
+                            );
+                            return;
+                          }
+                          window.location.href = getGoogleOAuthStartUrl({
+                            wantsCreator:
+                              authMode === "register" && loginForm.wantsCreator,
+                          });
+                        }}
+                        className="btn fw-semibold py-2 d-flex align-items-center justify-content-center gap-2"
+                        style={{
+                          backgroundColor: "#FFFFFF",
+                          color: "#23140E",
+                          border: "1px solid rgba(35, 20, 14, 0.22)",
+                          borderRadius: "10px",
+                        }}
+                      >
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            fill="#4285F4"
+                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                          />
+                          <path
+                            fill="#34A853"
+                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                          />
+                          <path
+                            fill="#FBBC05"
+                            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                          />
+                          <path
+                            fill="#EA4335"
+                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                          />
+                        </svg>
+                        <span>
+                          Continue with Google
+                          {!googleOAuthStatus.checked
+                            ? ""
+                            : googleOAuthStatus.configured
+                              ? ""
+                              : " (Setup .env)"}
+                        </span>
+                      </button>
+
                       <div className="row g-2">
                         <div className="col-6">
                           <button
@@ -2795,6 +3217,7 @@ export default function App() {
                       </div>
                     </div>
                   </form>
+                  )}
                 </div>
               </div>
             </div>
@@ -2841,21 +3264,40 @@ export default function App() {
                     <div>
                       <div className="d-flex align-items-center justify-content-between gap-3 p-3 rounded-4 bg-white border mb-4">
                         <div className="d-flex align-items-center gap-3">
-                          <div
-                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                            style={{
-                              width: "54px",
-                              height: "54px",
-                              backgroundColor: "#8B1E24",
-                              color: "#FAF6F0",
-                              fontSize: "1.2rem",
-                            }}
-                          >
-                            {user.name.charAt(0)}
-                          </div>
+                          {user.avatarUrl ? (
+                            <img
+                              src={user.avatarUrl}
+                              alt={user.name}
+                              className="rounded-circle flex-shrink-0"
+                              style={{
+                                width: "54px",
+                                height: "54px",
+                                objectFit: "cover",
+                                border: "2px solid #C89B3C",
+                              }}
+                            />
+                          ) : (
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                              style={{
+                                width: "54px",
+                                height: "54px",
+                                backgroundColor: "#8B1E24",
+                                color: "#FAF6F0",
+                                fontSize: "1.2rem",
+                              }}
+                            >
+                              {user.name.charAt(0)}
+                            </div>
+                          )}
                           <div>
                             <h6 className="fw-bold mb-0">{user.name}</h6>
-                            <div className="small text-muted">{user.email}</div>
+                            <div className="small text-muted">
+                              {user.email || user.phone}
+                            </div>
+                            {user.email && user.phone && (
+                              <div className="small text-muted">{user.phone}</div>
+                            )}
                             <div className="d-flex flex-wrap gap-1 mt-1">
                               <span
                                 className="badge"

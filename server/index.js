@@ -3,11 +3,23 @@ import express from "express";
 import { MongoClient, ObjectId } from "mongodb";
 import {
   createAuthToken,
+  createOAuthState,
   extractBearerToken,
+  generateNumericOtp,
+  hashOtp,
   hashPassword,
+  normalizeEmail,
+  normalizePhone,
   verifyAuthToken,
+  verifyOAuthState,
+  verifyOtpHash,
   verifyPassword,
 } from "./auth.js";
+import {
+  getOtpDeliveryStatus,
+  sendEmailOtp,
+  sendSmsOtp,
+} from "./otpDelivery.js";
 import {
   evaluateDesignContent,
   isValidDesignId,
@@ -43,7 +55,17 @@ await client.connect();
 const database = client.db(process.env.MONGODB_DB?.trim() || "paperlesspost");
 
 const users = database.collection("users");
-await users.createIndex({ email: 1 }, { unique: true });
+const existingUserIndexes = await users.indexes();
+const oldEmailIdx = existingUserIndexes.find((idx) => idx.name === "email_1");
+if (oldEmailIdx && !oldEmailIdx.sparse) {
+  await users.dropIndex("email_1");
+}
+await users.createIndex({ email: 1 }, { unique: true, sparse: true });
+await users.createIndex({ phone: 1 }, { unique: true, sparse: true });
+
+const otpCodes = database.collection("otp_codes");
+await otpCodes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+await otpCodes.createIndex({ channel: 1, identifier: 1 }, { unique: true });
 
 const designs = database.collection("invitation_designs");
 await designs.createIndex({ slotId: 1 }, { unique: true });
@@ -53,19 +75,68 @@ await purchases.createIndex({ userEmail: 1, templateId: 1 }, { unique: true });
 
 const reports = database.collection("design_reports");
 
+function getUserActorKey(userDoc) {
+  return userDoc?.email || userDoc?.phone || "";
+}
+
 function sanitizeUser(userDoc) {
   if (!userDoc) return null;
   return {
-    email: userDoc.email,
+    email: userDoc.email || "",
+    phone: userDoc.phone || "",
+    emailVerified: Boolean(userDoc.emailVerified),
+    phoneVerified: Boolean(userDoc.phoneVerified),
     name: userDoc.name,
     role: userDoc.role || "user",
     status: userDoc.status || "active",
+    authProvider: userDoc.authProvider || "password",
+    avatarUrl: userDoc.avatarUrl || "",
     studioName: userDoc.studioName || "",
     portfolioUrl: userDoc.portfolioUrl || "",
     bio: userDoc.bio || "",
     createdAt: userDoc.createdAt || null,
     lastLoginAt: userDoc.lastLoginAt || null,
   };
+}
+
+function getGoogleOAuthConfig() {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || "";
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .trim()
+    .replace(/\/+$/, "");
+  const redirectUri = (
+    process.env.GOOGLE_REDIRECT_URI || `${frontendUrl}/api/auth/google/callback`
+  ).trim();
+  return {
+    configured: Boolean(clientId && clientSecret),
+    clientId,
+    clientSecret,
+    frontendUrl,
+    redirectUri,
+  };
+}
+
+function resolveSafeReturnOrigin(candidateOrigin, fallbackOrigin) {
+  if (typeof candidateOrigin !== "string" || !candidateOrigin.trim()) {
+    return fallbackOrigin;
+  }
+  try {
+    const parsed = new URL(candidateOrigin.trim());
+    const isLocalhost =
+      parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    const isAllowed =
+      allowedOrigins.includes(parsed.origin) || parsed.origin === fallbackOrigin;
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (isLocalhost || isAllowed)
+    ) {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore invalid URL
+  }
+  return fallbackOrigin;
 }
 
 async function ensureBootstrapAccounts() {
@@ -157,13 +228,16 @@ async function attachAuthUser(request, _response, next) {
   }
 
   const payload = verifyAuthToken(token);
-  if (!payload?.email) {
+  if (!payload?.email && !payload?.phone) {
     request.authUser = null;
     next();
     return;
   }
 
-  const userDoc = await users.findOne({ email: payload.email.toLowerCase() });
+  const lookupQuery = payload.email
+    ? { email: payload.email.toLowerCase() }
+    : { phone: payload.phone };
+  const userDoc = await users.findOne(lookupQuery);
   request.authUser = userDoc || null;
   next();
 }
@@ -278,6 +352,12 @@ app.post("/api/auth/login", async (request, response) => {
   }
 
   const userDoc = await users.findOne({ email: normalizedEmail });
+  if (userDoc && !userDoc.passwordHash && userDoc.authProvider === "google") {
+    response.status(400).json({
+      error: "This account uses Google Sign-In. Please click Continue with Google.",
+    });
+    return;
+  }
   if (!userDoc || !verifyPassword(rawPassword, userDoc.passwordHash)) {
     response.status(401).json({ error: "Invalid email or password." });
     return;
@@ -305,6 +385,374 @@ app.get("/api/auth/me", requireAuth, (request, response) => {
   response.json({ user: sanitizeUser(request.authUser) });
 });
 
+app.get("/api/auth/google/status", (_request, response) => {
+  const cfg = getGoogleOAuthConfig();
+  response.json({
+    configured: cfg.configured,
+    redirectUri: cfg.redirectUri,
+  });
+});
+
+app.get("/api/auth/google", (request, response) => {
+  const cfg = getGoogleOAuthConfig();
+  const returnOrigin = resolveSafeReturnOrigin(
+    request.query.redirectOrigin,
+    cfg.frontendUrl,
+  );
+  const wantsCreator = request.query.wantsCreator === "1";
+
+  if (!cfg.configured) {
+    const errorText = encodeURIComponent(
+      "Google OAuth is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.",
+    );
+    response.redirect(`${returnOrigin}/?oauthError=${errorText}`);
+    return;
+  }
+
+  const state = createOAuthState({ wantsCreator, returnOrigin });
+  const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  authUrl.searchParams.set("client_id", cfg.clientId);
+  authUrl.searchParams.set("redirect_uri", cfg.redirectUri);
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("scope", "openid email profile");
+  authUrl.searchParams.set("prompt", "select_account");
+  authUrl.searchParams.set("state", state);
+
+  response.redirect(authUrl.toString());
+});
+
+app.get("/api/auth/google/callback", async (request, response) => {
+  const cfg = getGoogleOAuthConfig();
+  const stateData = verifyOAuthState(String(request.query.state || ""));
+  const returnOrigin = resolveSafeReturnOrigin(
+    stateData?.returnOrigin,
+    cfg.frontendUrl,
+  );
+
+  const failRedirect = (message) => {
+    response.redirect(
+      `${returnOrigin}/?oauthError=${encodeURIComponent(message)}`,
+    );
+  };
+
+  if (!cfg.configured) {
+    failRedirect("Google OAuth is not configured on the server.");
+    return;
+  }
+  if (request.query.error) {
+    failRedirect("Google sign-in was cancelled or denied.");
+    return;
+  }
+  if (!stateData) {
+    failRedirect("Invalid or expired Google OAuth session state.");
+    return;
+  }
+
+  const code = String(request.query.code || "").trim();
+  if (!code) {
+    failRedirect("Missing Google authorization code.");
+    return;
+  }
+
+  try {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        redirect_uri: cfg.redirectUri,
+        grant_type: "authorization_code",
+      }),
+    });
+
+    const tokenJson = await tokenRes.json();
+    if (!tokenRes.ok || !tokenJson?.access_token) {
+      failRedirect(
+        tokenJson?.error_description || "Failed to exchange Google auth code.",
+      );
+      return;
+    }
+
+    const profileRes = await fetch(
+      "https://openidconnect.googleapis.com/v1/userinfo",
+      {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+      },
+    );
+    const profile = await profileRes.json();
+    const email = String(profile?.email || "")
+      .trim()
+      .toLowerCase();
+
+    if (!profileRes.ok || !email || profile.email_verified === false) {
+      failRedirect("Could not verify your Google email address.");
+      return;
+    }
+
+    const now = new Date();
+    const existing = await users.findOne({ email });
+
+    if (existing?.status === "suspended") {
+      failRedirect("Your account has been suspended by an administrator.");
+      return;
+    }
+
+    if (existing) {
+      const nextRole =
+        existing.role === "admin"
+          ? "admin"
+          : existing.role === "creator" || stateData.wantsCreator
+            ? "creator"
+            : "user";
+
+      await users.updateOne(
+        { email },
+        {
+          $set: {
+            googleId: profile.sub || existing.googleId || "",
+            avatarUrl: profile.picture || existing.avatarUrl || "",
+            authProvider: existing.passwordHash ? existing.authProvider : "google",
+            role: nextRole,
+            lastLoginAt: now,
+          },
+        },
+      );
+    } else {
+      await users.insertOne({
+        email,
+        name: String(profile.name || email.split("@")[0]).trim(),
+        passwordHash: "",
+        authProvider: "google",
+        googleId: profile.sub || "",
+        avatarUrl: profile.picture || "",
+        role: stateData.wantsCreator ? "creator" : "user",
+        status: "active",
+        studioName: "",
+        portfolioUrl: "",
+        bio: "",
+        creatorAppliedAt: stateData.wantsCreator ? now : null,
+        createdAt: now,
+        lastLoginAt: now,
+      });
+    }
+
+    const userDoc = await users.findOne({ email });
+    const safeUser = sanitizeUser(userDoc);
+    const token = createAuthToken(safeUser);
+    response.redirect(`${returnOrigin}/?oauthToken=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error("Google OAuth callback error:", err);
+    failRedirect("Google sign-in encountered an unexpected error.");
+  }
+});
+
+app.get("/api/auth/otp/status", (_request, response) => {
+  response.json(getOtpDeliveryStatus());
+});
+
+app.post("/api/auth/otp/request", async (request, response) => {
+  const channel = String(request.body?.channel || "")
+    .trim()
+    .toLowerCase();
+  const rawIdentifier = String(request.body?.identifier || "").trim();
+
+  if (channel !== "email" && channel !== "sms") {
+    response.status(400).json({ error: "OTP channel must be email or sms." });
+    return;
+  }
+
+  const identifier =
+    channel === "email"
+      ? normalizeEmail(rawIdentifier)
+      : normalizePhone(rawIdentifier);
+
+  if (!identifier) {
+    response.status(400).json({
+      error:
+        channel === "email"
+          ? "Please enter a valid email address."
+          : "Please enter a valid mobile number with country code (e.g., +919876543210).",
+    });
+    return;
+  }
+
+  const now = new Date();
+  const existingOtp = await otpCodes.findOne({ channel, identifier });
+  if (existingOtp?.lastSentAt) {
+    const elapsedMs = now.getTime() - new Date(existingOtp.lastSentAt).getTime();
+    if (elapsedMs < 45_000) {
+      const waitSeconds = Math.ceil((45_000 - elapsedMs) / 1000);
+      response.status(429).json({
+        error: `Please wait ${waitSeconds}s before requesting another OTP.`,
+      });
+      return;
+    }
+  }
+
+  const otp = generateNumericOtp();
+  const otpHash = hashOtp(channel, identifier, otp);
+  const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
+
+  await otpCodes.updateOne(
+    { channel, identifier },
+    {
+      $set: {
+        channel,
+        identifier,
+        otpHash,
+        attempts: 0,
+        lastSentAt: now,
+        expiresAt,
+      },
+    },
+    { upsert: true },
+  );
+
+  try {
+    const delivery =
+      channel === "email"
+        ? await sendEmailOtp({ to: identifier, otp })
+        : await sendSmsOtp({ to: identifier, otp });
+
+    response.json({
+      sent: true,
+      channel,
+      identifier,
+      provider: delivery.provider,
+      expiresInSeconds: 300,
+    });
+  } catch (err) {
+    await otpCodes.deleteOne({ channel, identifier });
+    response.status(503).json({
+      error: err?.message || "Could not deliver OTP right now.",
+    });
+  }
+});
+
+app.post("/api/auth/otp/verify", async (request, response) => {
+  const channel = String(request.body?.channel || "")
+    .trim()
+    .toLowerCase();
+  const rawIdentifier = String(request.body?.identifier || "").trim();
+  const otp = String(request.body?.otp || "").trim();
+  const {
+    name = "",
+    wantsCreator = false,
+    studioName = "",
+    portfolioUrl = "",
+    bio = "",
+  } = request.body || {};
+
+  if (channel !== "email" && channel !== "sms") {
+    response.status(400).json({ error: "OTP channel must be email or sms." });
+    return;
+  }
+
+  const identifier =
+    channel === "email"
+      ? normalizeEmail(rawIdentifier)
+      : normalizePhone(rawIdentifier);
+
+  if (!identifier || !/^\d{6}$/.test(otp)) {
+    response
+      .status(400)
+      .json({ error: "Valid email/mobile number and 6-digit OTP are required." });
+    return;
+  }
+
+  const record = await otpCodes.findOne({ channel, identifier });
+  if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
+    await otpCodes.deleteOne({ channel, identifier });
+    response.status(400).json({ error: "OTP expired or not found. Request a new one." });
+    return;
+  }
+
+  if ((record.attempts || 0) >= 5) {
+    await otpCodes.deleteOne({ channel, identifier });
+    response
+      .status(429)
+      .json({ error: "Too many failed OTP attempts. Please request a new code." });
+    return;
+  }
+
+  if (!verifyOtpHash(channel, identifier, otp, record.otpHash)) {
+    await otpCodes.updateOne(
+      { channel, identifier },
+      { $inc: { attempts: 1 } },
+    );
+    response.status(401).json({ error: "Incorrect OTP code." });
+    return;
+  }
+
+  await otpCodes.deleteOne({ channel, identifier });
+
+  const now = new Date();
+  const userQuery =
+    channel === "email" ? { email: identifier } : { phone: identifier };
+  let userDoc = await users.findOne(userQuery);
+
+  if (userDoc?.status === "suspended") {
+    response
+      .status(403)
+      .json({ error: "This account is suspended. Contact support." });
+    return;
+  }
+
+  if (userDoc) {
+    const nextRole =
+      userDoc.role === "admin"
+        ? "admin"
+        : userDoc.role === "creator" || wantsCreator
+          ? "creator"
+          : "user";
+
+    await users.updateOne(
+      userQuery,
+      {
+        $set: {
+          role: nextRole,
+          ...(channel === "email"
+            ? { emailVerified: true }
+            : { phoneVerified: true }),
+          lastLoginAt: now,
+        },
+      },
+    );
+  } else {
+    const fallbackName =
+      String(name || "").trim() ||
+      (channel === "email"
+        ? identifier.split("@")[0]
+        : `Guest ${identifier.slice(-4)}`);
+
+    const newUser = {
+      ...(channel === "email"
+        ? { email: identifier, emailVerified: true, phoneVerified: false }
+        : { phone: identifier, phoneVerified: true, emailVerified: false }),
+      name: fallbackName.slice(0, 80),
+      passwordHash: "",
+      authProvider: channel === "sms" ? "sms-otp" : "email-otp",
+      role: wantsCreator ? "creator" : "user",
+      status: "active",
+      studioName: String(studioName || "").trim().slice(0, 100),
+      portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
+      bio: String(bio || "").trim().slice(0, 400),
+      creatorAppliedAt: wantsCreator ? now : null,
+      createdAt: now,
+      lastLoginAt: now,
+    };
+
+    await users.insertOne(newUser);
+  }
+
+  userDoc = await users.findOne(userQuery);
+  const safeUser = sanitizeUser(userDoc);
+  const token = createAuthToken(safeUser);
+  response.json({ token, user: safeUser });
+});
+
 app.post("/api/creator/apply", requireAuth, async (request, response) => {
   const { studioName, portfolioUrl = "", bio = "" } = request.body || {};
   const cleanStudio = String(studioName || "").trim();
@@ -316,21 +764,21 @@ app.post("/api/creator/apply", requireAuth, async (request, response) => {
   const nextRole =
     request.authUser.role === "admin" ? "admin" : "creator";
   const now = new Date();
+  const actorQuery = request.authUser.email
+    ? { email: request.authUser.email }
+    : { phone: request.authUser.phone };
 
-  await users.updateOne(
-    { email: request.authUser.email },
-    {
-      $set: {
-        role: nextRole,
-        studioName: cleanStudio,
-        portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
-        bio: String(bio || "").trim().slice(0, 400),
-        creatorAppliedAt: now,
-      },
+  await users.updateOne(actorQuery, {
+    $set: {
+      role: nextRole,
+      studioName: cleanStudio,
+      portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
+      bio: String(bio || "").trim().slice(0, 400),
+      creatorAppliedAt: now,
     },
-  );
+  });
 
-  const updated = await users.findOne({ email: request.authUser.email });
+  const updated = await users.findOne(actorQuery);
   const safeUser = sanitizeUser(updated);
   const token = createAuthToken(safeUser);
   response.json({ token, user: safeUser });
@@ -363,9 +811,10 @@ app.get("/api/designs", async (request, response) => {
 });
 
 app.get("/api/designs/mine", requireAuth, async (request, response) => {
+  const actorKey = getUserActorKey(request.authUser);
   const myDesigns = await designs
     .find(
-      { ownerEmail: request.authUser.email },
+      { ownerEmail: actorKey },
       { projection: { _id: 0 } },
     )
     .sort({ updatedAt: -1 })
@@ -390,11 +839,12 @@ app.get(
       return;
     }
 
-    const isOwner = design.ownerEmail === request.authUser.email;
+    const actorKey = getUserActorKey(request.authUser);
+    const isOwner = design.ownerEmail === actorKey;
     const isAdmin = request.authUser.role === "admin";
     const isFree = Boolean(design.isBuiltIn) || Number(design.price ?? 149) === 0;
     const purchase = await purchases.findOne({
-      userEmail: request.authUser.email,
+      userEmail: actorKey,
       templateId: slotId,
     });
 
@@ -431,9 +881,10 @@ async function handleUpsertDesign(slotId, request, response, createdStatus = 200
     return;
   }
 
+  const actorKey = getUserActorKey(request.authUser);
   const existing = await designs.findOne({ slotId: validation.value.slotId });
   const isAdmin = request.authUser.role === "admin";
-  if (existing && !isAdmin && existing.ownerEmail !== request.authUser.email) {
+  if (existing && !isAdmin && existing.ownerEmail !== actorKey) {
     response
       .status(403)
       .json({ error: "You can only edit your own submitted designs." });
@@ -444,7 +895,7 @@ async function handleUpsertDesign(slotId, request, response, createdStatus = 200
   const nextStatus = isAdmin ? "approved" : "pending";
   const recordFields = {
     ...validation.value,
-    ownerEmail: existing?.ownerEmail || request.authUser.email,
+    ownerEmail: existing?.ownerEmail || actorKey,
     ownerName: existing?.ownerName || request.authUser.name,
     status: nextStatus,
     moderationNote:
@@ -564,8 +1015,9 @@ app.delete("/api/designs/:slotId", requireAuth, async (request, response) => {
     return;
   }
 
+  const actorKey = getUserActorKey(request.authUser);
   const isAdmin = request.authUser.role === "admin";
-  if (!isAdmin && existing.ownerEmail !== request.authUser.email) {
+  if (!isAdmin && existing.ownerEmail !== actorKey) {
     response
       .status(403)
       .json({ error: "You can only delete your own submitted designs." });
@@ -592,7 +1044,7 @@ app.post("/api/designs/:slotId/report", requireAuth, async (request, response) =
 
   const reportDoc = {
     slotId,
-    reporterEmail: request.authUser.email,
+    reporterEmail: getUserActorKey(request.authUser),
     reporterName: request.authUser.name,
     reason,
     status: "open",
@@ -610,10 +1062,11 @@ app.get("/api/purchases", requireAuth, async (request, response) => {
   const requestedEmail = String(request.query.email || "")
     .trim()
     .toLowerCase();
+  const actorKey = getUserActorKey(request.authUser);
   const targetEmail =
     requestedEmail && request.authUser.role === "admin"
       ? requestedEmail
-      : request.authUser.email;
+      : actorKey;
 
   const userPurchases = await purchases
     .find({ userEmail: targetEmail }, { projection: { _id: 0 } })
@@ -627,7 +1080,7 @@ app.post("/api/purchases/confirm", requireAuth, async (request, response) => {
   const { templateId, templateTitle, category, amount, paymentMethod } =
     request.body || {};
 
-  const normalizedEmail = request.authUser.email;
+  const normalizedEmail = getUserActorKey(request.authUser);
   const normalizedTemplateId = String(templateId || "").trim();
 
   if (!normalizedTemplateId) {
