@@ -279,10 +279,10 @@ const STUDIO_SHOWCASE_VIDEOS = [
   //   src: howToDoVideo,
   // },
   {
-    id: "customize",
+    id: "cards-template",
     // step: "01",
-    title: "Customize Your Invitation",
-    subtitle: "Edit headlines, ink colors, wax seals & envelope liners live.",
+    title: "Browse Card Suites",
+    subtitle: "Explore curated invitation designs across every occasion.",
     src: customizeVideo2,
   },{
     id: "customize",
@@ -1295,6 +1295,34 @@ export default function App() {
           background-color: var(--noel-ivory);
         }
 
+        @media (max-width: 575.98px) {
+          .noel-nav-icon-btn,
+          .noel-search-trigger {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            justify-content: center;
+          }
+          .noel-brand-main {
+            font-size: 0.94rem;
+            letter-spacing: 0.12em;
+          }
+          .noel-brand-sub {
+            font-size: 0.48rem;
+            letter-spacing: 0.14em;
+            margin-top: 2px;
+          }
+          .noel-login-btn {
+            padding: 0.32rem 0.62rem;
+            font-size: 0.74rem;
+          }
+          .noel-profile-btn {
+            padding: 0.28rem 0.5rem;
+            font-size: 0.74rem;
+            gap: 0.28rem;
+          }
+        }
+
         .noel-search-drawer {
           background-color: #FFFFFF;
           border-bottom: 1px solid rgba(200, 155, 60, 0.4);
@@ -1552,10 +1580,10 @@ export default function App() {
           1. STICKY TOP NAVBAR (Accessible on both Home & Category Pages)
       ====================================================================== */}
       <header className="noel-navbar sticky-top">
-        <div className="container-fluid px-3 px-lg-5 pt-2">
-          <div className="row align-items-center g-0 pb-2">
+        <div className="container-fluid px-2 px-sm-3 px-lg-5 pt-2">
+          <div className="d-flex align-items-center justify-content-between gap-2 pb-2">
             {/* LEFT SECTION */}
-            <div className="col-4 d-flex align-items-center gap-2">
+            <div className="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1610,7 +1638,7 @@ export default function App() {
             </div>
 
             {/* CENTER SECTION: Brand Headline */}
-            <div className="col-4 text-center">
+            <div className="flex-grow-1 text-center" style={{ minWidth: 0 }}>
               <a
                 href="#top"
                 onClick={(e) => {
@@ -1635,7 +1663,7 @@ export default function App() {
             </div>
 
             {/* RIGHT SECTION: Upload + Login + Profile */}
-            <div className="col-4 d-flex align-items-center justify-content-end gap-2">
+            <div className="d-flex align-items-center justify-content-end gap-1 gap-sm-2 flex-shrink-0">
               {user?.role === "admin" && (
                 <button
                   type="button"
