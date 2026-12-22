@@ -1816,14 +1816,14 @@ export default function App() {
                 </button>
               )}
 
-              <button
+              {/* <button
                 type="button"
                 onClick={() => setUploadModalOpen(true)}
                 className="noel-upload-nav-btn d-none d-xl-inline-flex"
               >
                 <i className="bi bi-upload" />
                 <span>Upload</span>
-              </button>
+              </button> */}
 
               <button
                 type="button"
