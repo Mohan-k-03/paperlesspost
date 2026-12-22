@@ -89,6 +89,16 @@ export function fetchCurrentUser(signal) {
   return request("/api/auth/me", { signal });
 }
 
+export async function completeUserPhone(phone) {
+  const data = await request("/api/auth/complete-phone", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone }),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
 export function fetchGoogleAuthStatus(signal) {
   return request("/api/auth/google/status", { signal });
 }
@@ -115,13 +125,16 @@ export async function verifyOtpCode(payload) {
   return data;
 }
 
-export function getGoogleOAuthStartUrl({ wantsCreator = false } = {}) {
+export function getGoogleOAuthStartUrl({ wantsCreator = false, phone = "" } = {}) {
   const params = new URLSearchParams();
   if (typeof window !== "undefined") {
     params.set("redirectOrigin", window.location.origin);
   }
   if (wantsCreator) {
     params.set("wantsCreator", "1");
+  }
+  if (phone && String(phone).trim()) {
+    params.set("phone", String(phone).trim());
   }
   return `${API_BASE_URL}/api/auth/google?${params.toString()}`;
 }

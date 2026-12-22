@@ -279,7 +279,8 @@ app.get("/api/health", (_request, response) => {
 app.post("/api/auth/register", async (request, response) => {
   const {
     name,
-    email,
+    email = "",
+    phone = "",
     password,
     wantsCreator = false,
     studioName = "",
@@ -288,9 +289,8 @@ app.post("/api/auth/register", async (request, response) => {
   } = request.body || {};
 
   const normalizedName = String(name || "").trim();
-  const normalizedEmail = String(email || "")
-    .trim()
-    .toLowerCase();
+  const normalizedEmail = email ? normalizeEmail(email) : "";
+  const normalizedPhone = phone ? normalizePhone(phone) : "";
   const rawPassword = String(password || "");
 
   if (!normalizedName || normalizedName.length > 80) {
@@ -299,8 +299,14 @@ app.post("/api/auth/register", async (request, response) => {
       .json({ error: "Name is required (80 characters or fewer)." });
     return;
   }
-  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+  if (!normalizedEmail) {
     response.status(400).json({ error: "Please enter a valid email address." });
+    return;
+  }
+  if (!normalizedPhone) {
+    response.status(400).json({
+      error: "Please enter a valid mobile number (e.g., +919876543210).",
+    });
     return;
   }
   if (rawPassword.length < 6) {
@@ -310,19 +316,25 @@ app.post("/api/auth/register", async (request, response) => {
     return;
   }
 
-  const existing = await users.findOne({ email: normalizedEmail });
+  const existing = await users.findOne({
+    $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+  });
   if (existing) {
-    response
-      .status(409)
-      .json({ error: "An account with this email already exists." });
+    const conflictField =
+      existing.email === normalizedEmail ? "email address" : "mobile number";
+    response.status(409).json({
+      error: `An account with this ${conflictField} already exists.`,
+    });
     return;
   }
 
   const now = new Date();
   const newUser = {
     email: normalizedEmail,
+    phone: normalizedPhone,
     name: normalizedName,
     passwordHash: hashPassword(rawPassword),
+    authProvider: "password",
     role: wantsCreator ? "creator" : "user",
     status: "active",
     studioName: String(studioName || "").trim().slice(0, 100),
@@ -340,26 +352,45 @@ app.post("/api/auth/register", async (request, response) => {
 });
 
 app.post("/api/auth/login", async (request, response) => {
-  const { email, password } = request.body || {};
-  const normalizedEmail = String(email || "")
-    .trim()
-    .toLowerCase();
+  const { email, identifier, password } = request.body || {};
+  const rawIdentifier = String(identifier || email || "").trim();
   const rawPassword = String(password || "");
 
-  if (!normalizedEmail || !rawPassword) {
-    response.status(400).json({ error: "Email and password are required." });
+  if (!rawIdentifier || !rawPassword) {
+    response
+      .status(400)
+      .json({ error: "Email or mobile number and password are required." });
     return;
   }
 
-  const userDoc = await users.findOne({ email: normalizedEmail });
-  if (userDoc && !userDoc.passwordHash && userDoc.authProvider === "google") {
+  const parsedEmail = normalizeEmail(rawIdentifier);
+  const parsedPhone = !parsedEmail ? normalizePhone(rawIdentifier) : "";
+  if (!parsedEmail && !parsedPhone) {
     response.status(400).json({
-      error: "This account uses Google Sign-In. Please click Continue with Google.",
+      error: "Enter a valid email address or mobile number.",
+    });
+    return;
+  }
+
+  const lookupQuery = parsedEmail
+    ? { email: parsedEmail }
+    : { phone: parsedPhone };
+  const userDoc = await users.findOne(lookupQuery);
+
+  if (userDoc && !userDoc.passwordHash) {
+    if (userDoc.authProvider === "google") {
+      response.status(400).json({
+        error: "This account uses Google Sign-In. Click the Google icon below.",
+      });
+      return;
+    }
+    response.status(400).json({
+      error: "This account uses OTP Sign-In. Use the Email or Mobile OTP button.",
     });
     return;
   }
   if (!userDoc || !verifyPassword(rawPassword, userDoc.passwordHash)) {
-    response.status(401).json({ error: "Invalid email or password." });
+    response.status(401).json({ error: "Invalid credentials." });
     return;
   }
 
@@ -371,10 +402,7 @@ app.post("/api/auth/login", async (request, response) => {
   }
 
   const now = new Date();
-  await users.updateOne(
-    { email: normalizedEmail },
-    { $set: { lastLoginAt: now } },
-  );
+  await users.updateOne(lookupQuery, { $set: { lastLoginAt: now } });
 
   const safeUser = sanitizeUser({ ...userDoc, lastLoginAt: now });
   const token = createAuthToken(safeUser);
@@ -383,6 +411,37 @@ app.post("/api/auth/login", async (request, response) => {
 
 app.get("/api/auth/me", requireAuth, (request, response) => {
   response.json({ user: sanitizeUser(request.authUser) });
+});
+
+app.post("/api/auth/complete-phone", requireAuth, async (request, response) => {
+  const normalizedPhone = normalizePhone(request.body?.phone || "");
+  if (!normalizedPhone) {
+    response.status(400).json({
+      error: "Please enter a valid mobile number (e.g., +919876543210).",
+    });
+    return;
+  }
+
+  const phoneOwner = await users.findOne({ phone: normalizedPhone });
+  if (
+    phoneOwner &&
+    String(phoneOwner._id) !== String(request.authUser._id)
+  ) {
+    response.status(409).json({
+      error: "This mobile number is already linked to another account.",
+    });
+    return;
+  }
+
+  await users.updateOne(
+    { _id: request.authUser._id },
+    { $set: { phone: normalizedPhone } },
+  );
+
+  const updated = await users.findOne({ _id: request.authUser._id });
+  const safeUser = sanitizeUser(updated);
+  const token = createAuthToken(safeUser);
+  response.json({ token, user: safeUser });
 });
 
 app.get("/api/auth/google/status", (_request, response) => {
@@ -400,6 +459,9 @@ app.get("/api/auth/google", (request, response) => {
     cfg.frontendUrl,
   );
   const wantsCreator = request.query.wantsCreator === "1";
+  const normalizedPhone = request.query.phone
+    ? normalizePhone(String(request.query.phone))
+    : "";
 
   if (!cfg.configured) {
     const errorText = encodeURIComponent(
@@ -409,7 +471,11 @@ app.get("/api/auth/google", (request, response) => {
     return;
   }
 
-  const state = createOAuthState({ wantsCreator, returnOrigin });
+  const state = createOAuthState({
+    wantsCreator,
+    phone: normalizedPhone,
+    returnOrigin,
+  });
   const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   authUrl.searchParams.set("client_id", cfg.clientId);
   authUrl.searchParams.set("redirect_uri", cfg.redirectUri);
@@ -493,6 +559,17 @@ app.get("/api/auth/google/callback", async (request, response) => {
 
     const now = new Date();
     const existing = await users.findOne({ email });
+    const statePhone = stateData.phone ? normalizePhone(stateData.phone) : "";
+    let attachablePhone = "";
+    if (statePhone) {
+      const phoneOwner = await users.findOne({ phone: statePhone });
+      if (
+        !phoneOwner ||
+        (existing && String(phoneOwner._id) === String(existing._id))
+      ) {
+        attachablePhone = statePhone;
+      }
+    }
 
     if (existing?.status === "suspended") {
       failRedirect("Your account has been suspended by an administrator.");
@@ -513,6 +590,9 @@ app.get("/api/auth/google/callback", async (request, response) => {
           $set: {
             googleId: profile.sub || existing.googleId || "",
             avatarUrl: profile.picture || existing.avatarUrl || "",
+            ...(attachablePhone && !existing.phone
+              ? { phone: attachablePhone }
+              : {}),
             authProvider: existing.passwordHash ? existing.authProvider : "google",
             role: nextRole,
             lastLoginAt: now,
@@ -522,6 +602,7 @@ app.get("/api/auth/google/callback", async (request, response) => {
     } else {
       await users.insertOne({
         email,
+        ...(attachablePhone ? { phone: attachablePhone } : {}),
         name: String(profile.name || email.split("@")[0]).trim(),
         passwordHash: "",
         authProvider: "google",

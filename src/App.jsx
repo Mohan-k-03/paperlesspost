@@ -8,6 +8,7 @@ import mainBackGroundVideo from "./video/christmas_video.mp4";
 import AdminPanelModal from "./AdminPanelModal.jsx";
 import {
   applyAsCreator,
+  completeUserPhone,
   fetchCurrentUser,
   fetchGoogleAuthStatus,
   fetchMySubmittedDesigns,
@@ -519,17 +520,18 @@ export default function App() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("login"); // "login" | "register"
+  const [authMode, setAuthMode] = useState("login"); // "login" | "register" | "otp" | "complete-phone"
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [user, setUser] = useState(null);
   const [loginForm, setLoginForm] = useState({
     name: "",
     email: "",
+    phone: "",
     password: "",
     wantsCreator: false,
     studioName: "",
-    portfolioUrl: "",
-    bio: "",
   });
   const [loginError, setLoginError] = useState("");
   const [creatorForm, setCreatorForm] = useState({
@@ -630,12 +632,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let returnedFromGoogle = false;
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const oauthToken = params.get("oauthToken");
       const oauthError = params.get("oauthError");
 
       if (oauthToken) {
+        returnedFromGoogle = true;
         setAuthToken(oauthToken);
         params.delete("oauthToken");
         const cleanQuery = params.toString();
@@ -671,6 +675,14 @@ export default function App() {
                   ? "Creator Studio"
                   : "Atelier Member",
           });
+          if (
+            (returnedFromGoogle || res.user.authProvider === "google") &&
+            !res.user.phone
+          ) {
+            setAuthMode("complete-phone");
+            setLoginError("");
+            setLoginModalOpen(true);
+          }
         }
       })
       .catch(() => {
@@ -820,13 +832,25 @@ export default function App() {
     e.preventDefault();
     setLoginError("");
 
-    if (!loginForm.email.trim() || !loginForm.password.trim()) {
-      setLoginError("Please enter your email and password.");
-      return;
-    }
-
-    if (authMode === "register" && !loginForm.name.trim()) {
-      setLoginError("Please enter your full name to register.");
+    if (authMode === "register") {
+      if (!loginForm.name.trim()) {
+        setLoginError("Please enter your full name.");
+        return;
+      }
+      if (!loginForm.email.trim()) {
+        setLoginError("Email address is required to create an account.");
+        return;
+      }
+      if (!loginForm.phone.trim()) {
+        setLoginError("Mobile number is required to create an account.");
+        return;
+      }
+      if (!loginForm.password.trim()) {
+        setLoginError("Please create a password (at least 6 characters).");
+        return;
+      }
+    } else if (!loginForm.email.trim() || !loginForm.password.trim()) {
+      setLoginError("Please enter your email or mobile number and password.");
       return;
     }
 
@@ -837,14 +861,13 @@ export default function App() {
           ? await registerUser({
               name: loginForm.name.trim(),
               email: loginForm.email.trim(),
+              phone: loginForm.phone.trim(),
               password: loginForm.password,
               wantsCreator: loginForm.wantsCreator,
               studioName: loginForm.studioName,
-              portfolioUrl: loginForm.portfolioUrl,
-              bio: loginForm.bio,
             })
           : await loginUser({
-              email: loginForm.email.trim(),
+              identifier: loginForm.email.trim(),
               password: loginForm.password,
             });
 
@@ -853,6 +876,27 @@ export default function App() {
       }
     } catch (err) {
       setLoginError(err?.message || "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleCompletePhoneSubmit = async (e) => {
+    e.preventDefault();
+    setLoginError("");
+    if (!loginForm.phone.trim()) {
+      setLoginError("Mobile number is required to complete your Google sign-up.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const result = await completeUserPhone(loginForm.phone.trim());
+      if (result?.user) {
+        setAuthMode("login");
+        completeUserSignIn(result.user);
+      }
+    } catch (err) {
+      setLoginError(err?.message || "Could not save mobile number.");
     } finally {
       setAuthBusy(false);
     }
@@ -1483,6 +1527,97 @@ export default function App() {
           height: 100%;
           object-fit: cover;
           display: block;
+        }
+
+        .noel-glass-auth-card {
+          position: relative;
+          border-radius: 26px;
+          padding: 2rem 1.85rem;
+          color: #FAF6F0;
+          background:
+            radial-gradient(circle at 14% 10%, rgba(139, 30, 36, 0.56), transparent 54%),
+            radial-gradient(circle at 88% 18%, rgba(200, 155, 60, 0.24), transparent 46%),
+            radial-gradient(circle at 78% 90%, rgba(110, 21, 26, 0.48), transparent 56%),
+            linear-gradient(155deg, rgba(35, 20, 14, 0.96) 0%, rgba(52, 26, 19, 0.94) 55%, rgba(26, 14, 10, 0.98) 100%);
+          border: 1px solid rgba(230, 199, 126, 0.34);
+          box-shadow: 0 28px 64px rgba(18, 9, 6, 0.62);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
+          overflow: hidden;
+        }
+
+        .noel-glass-auth-inner {
+          position: relative;
+          z-index: 1;
+        }
+
+        .noel-glass-input {
+          background-color: rgba(250, 246, 240, 0.1) !important;
+          border: 1px solid rgba(230, 199, 126, 0.28) !important;
+          color: #FAF6F0 !important;
+          border-radius: 12px !important;
+          padding: 0.65rem 0.9rem !important;
+          font-size: 0.9rem !important;
+          backdrop-filter: blur(10px);
+        }
+
+        .noel-glass-input::placeholder {
+          color: rgba(250, 246, 240, 0.48) !important;
+        }
+
+        .noel-glass-input:focus {
+          background-color: rgba(250, 246, 240, 0.16) !important;
+          border-color: rgba(230, 199, 126, 0.72) !important;
+          box-shadow: 0 0 0 3px rgba(200, 155, 60, 0.14) !important;
+          color: #FAF6F0 !important;
+        }
+
+        .noel-glass-cta {
+          background: linear-gradient(135deg, #FAF6F0 0%, #EFE1C6 100%);
+          color: #23140E;
+          border: 0;
+          border-radius: 12px;
+          padding: 0.72rem 1rem;
+          font-size: 0.92rem;
+          font-weight: 700;
+          transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .noel-glass-cta:hover:not(:disabled) {
+          background: linear-gradient(135deg, #FFFFFF 0%, #E6C77E 100%);
+          color: #23140E;
+          transform: translateY(-1px);
+          box-shadow: 0 10px 24px rgba(200, 155, 60, 0.24);
+        }
+
+        .noel-glass-icon-btn {
+          background-color: rgba(250, 246, 240, 0.09);
+          border: 1px solid rgba(230, 199, 126, 0.28);
+          color: #FAF6F0;
+          border-radius: 12px;
+          height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          font-size: 0.85rem;
+          font-weight: 600;
+          transition: background-color 0.18s ease, border-color 0.18s ease;
+        }
+
+        .noel-glass-icon-btn:hover:not(:disabled) {
+          background-color: rgba(230, 199, 126, 0.2);
+          border-color: rgba(230, 199, 126, 0.65);
+          color: #FAF6F0;
+        }
+
+        .noel-glass-pill {
+          border-radius: 999px;
+          padding: 0.34rem 0.9rem;
+          font-size: 0.78rem;
+          font-weight: 600;
+          border: 1px solid rgba(230, 199, 126, 0.28);
+          transition: all 0.18s ease;
         }
 
         .noel-offcanvas {
@@ -2713,13 +2848,17 @@ export default function App() {
         </>
       )}
 
-      {/* LOGIN MODAL */}
+      {/* LOGIN MODAL (SLEEK GLASSMORPHIC CARD) */}
       {loginModalOpen && (
         <>
           <div
             className="modal-backdrop fade show"
             onClick={() => setLoginModalOpen(false)}
-            style={{ zIndex: 1090 }}
+            style={{
+              zIndex: 1090,
+              backgroundColor: "rgba(14, 10, 12, 0.76)",
+              backdropFilter: "blur(8px)",
+            }}
           />
           <div
             role="dialog"
@@ -2730,522 +2869,747 @@ export default function App() {
           >
             <div
               className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
+              style={{ maxWidth: "430px" }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div
-                className="modal-content border-0 shadow-lg"
-                style={{ backgroundColor: "#FAF6F0", borderRadius: "18px" }}
-              >
-                <div className="modal-header border-bottom">
-                  <div>
-                    <span
-                      className="text-uppercase fw-bold d-block"
-                      style={{ fontSize: "0.68rem", color: "#8B1E24" }}
-                    >
-                      {pendingCheckoutAction
-                        ? "Step 1 of 2 • Sign In Required"
-                        : "Member Access"}
-                    </span>
-                    <h5 className="modal-title font-serif-editorial fw-bold">
-                      Sign In to Noel &amp; Co.
-                    </h5>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-close shadow-none"
-                    onClick={() => setLoginModalOpen(false)}
-                  />
-                </div>
-
-                <div className="modal-body p-4">
-                  <div className="btn-group w-100 mb-3" role="group">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("login");
-                        setLoginError("");
-                      }}
-                      className="btn btn-sm fw-semibold"
-                      style={{
-                        backgroundColor:
-                          authMode === "login" ? "#23140E" : "#FFFFFF",
-                        color: authMode === "login" ? "#E6C77E" : "#23140E",
-                        border: "1px solid rgba(200, 155, 60, 0.5)",
-                      }}
-                    >
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("otp");
-                        setLoginError("");
-                      }}
-                      className="btn btn-sm fw-semibold"
-                      style={{
-                        backgroundColor:
-                          authMode === "otp" ? "#23140E" : "#FFFFFF",
-                        color: authMode === "otp" ? "#E6C77E" : "#23140E",
-                        border: "1px solid rgba(200, 155, 60, 0.5)",
-                      }}
-                    >
-                      OTP (Email / SMS)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("register");
-                        setLoginError("");
-                      }}
-                      className="btn btn-sm fw-semibold"
-                      style={{
-                        backgroundColor:
-                          authMode === "register" ? "#23140E" : "#FFFFFF",
-                        color: authMode === "register" ? "#E6C77E" : "#23140E",
-                        border: "1px solid rgba(200, 155, 60, 0.5)",
-                      }}
-                    >
-                      Create Account
-                    </button>
-                  </div>
-
-                  {pendingCheckoutAction?.template && (
-                    <div className="alert alert-warning py-2 px-3 small mb-3">
-                      Sign in to unlock and download{" "}
-                      <strong>{pendingCheckoutAction.template.title}</strong>.
-                    </div>
-                  )}
-
-                  {authMode === "otp" ? (
-                    <form onSubmit={handleVerifyOtp} noValidate>
-                      <div className="d-flex gap-2 mb-3">
-                        {[
-                          {
-                            id: "email",
-                            label: "Email OTP",
-                            ready: otpStatus.emailConfigured,
-                          },
-                          {
-                            id: "sms",
-                            label: "Mobile SMS OTP",
-                            ready: otpStatus.smsConfigured,
-                          },
-                        ].map((ch) => (
-                          <button
-                            key={ch.id}
-                            type="button"
-                            onClick={() => {
-                              setOtpForm((prev) => ({
-                                ...prev,
-                                channel: ch.id,
-                                identifier: "",
-                                otp: "",
-                              }));
-                              setOtpSentInfo(null);
-                              setLoginError("");
-                            }}
-                            className="btn btn-sm flex-grow-1 fw-semibold d-flex align-items-center justify-content-center gap-1"
-                            style={{
-                              backgroundColor:
-                                otpForm.channel === ch.id
-                                  ? "#8B1E24"
-                                  : "#FFFFFF",
-                              color:
-                                otpForm.channel === ch.id
-                                  ? "#FFFFFF"
-                                  : "#23140E",
-                              border: "1px solid rgba(200, 155, 60, 0.6)",
-                              borderRadius: "10px",
-                            }}
-                          >
-                            <span>{ch.label}</span>
-                            {otpStatus.checked && (
-                              <span
-                                className="badge rounded-pill"
-                                style={{
-                                  fontSize: "0.58rem",
-                                  backgroundColor: ch.ready
-                                    ? "#198754"
-                                    : "#6c757d",
-                                  color: "#FFFFFF",
-                                }}
-                              >
-                                {ch.ready ? "Live" : "Setup"}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="mb-3">
-                        <label className="form-label small fw-semibold">
-                          {otpForm.channel === "email"
-                            ? "Email Address *"
-                            : "Mobile Number (with country code) *"}
-                        </label>
-                        <div className="input-group">
-                          <input
-                            type={otpForm.channel === "email" ? "email" : "tel"}
-                            value={otpForm.identifier}
-                            onChange={(e) =>
-                              setOtpForm({
-                                ...otpForm,
-                                identifier: e.target.value,
-                              })
-                            }
-                            placeholder={
-                              otpForm.channel === "email"
-                                ? "clara@example.com"
-                                : "+919876543210"
-                            }
-                            className="form-control"
-                          />
-                          <button
-                            type="button"
-                            disabled={authBusy || otpCooldown > 0}
-                            onClick={handleSendOtp}
-                            className="btn fw-semibold"
-                            style={{
-                              backgroundColor: "#23140E",
-                              color: "#E6C77E",
-                            }}
-                          >
-                            {otpCooldown > 0
-                              ? `Resend (${otpCooldown}s)`
-                              : otpSentInfo
-                                ? "Resend OTP"
-                                : "Send OTP"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {otpSentInfo && (
-                        <div className="alert alert-success py-2 px-3 small mb-3">
-                          6-digit OTP sent to{" "}
-                          <strong>{otpSentInfo.identifier}</strong> via{" "}
-                          <strong>{otpSentInfo.provider}</strong>. Expires in 5
-                          minutes.
-                        </div>
-                      )}
-
-                      <div className="mb-3">
-                        <label className="form-label small fw-semibold">
-                          6-Digit OTP Code *
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otpForm.otp}
-                          onChange={(e) =>
-                            setOtpForm({
-                              ...otpForm,
-                              otp: e.target.value.replace(/\D/g, "").slice(0, 6),
-                            })
-                          }
-                          placeholder="123456"
-                          className="form-control text-center fw-bold"
-                          style={{ letterSpacing: "0.35em", fontSize: "1.1rem" }}
-                        />
-                      </div>
-
-                      <div className="p-3 rounded-3 bg-white border mb-3">
-                        <input
-                          type="text"
-                          placeholder="Your Name (for new accounts)"
-                          value={otpForm.name}
-                          onChange={(e) =>
-                            setOtpForm({ ...otpForm, name: e.target.value })
-                          }
-                          className="form-control form-control-sm mb-2"
-                        />
-                        <div className="form-check">
-                          <input
-                            id="otp-creator-check"
-                            type="checkbox"
-                            checked={otpForm.wantsCreator}
-                            onChange={(e) =>
-                              setOtpForm({
-                                ...otpForm,
-                                wantsCreator: e.target.checked,
-                              })
-                            }
-                            className="form-check-input"
-                          />
-                          <label
-                            htmlFor="otp-creator-check"
-                            className="form-check-label small fw-semibold"
-                          >
-                            Join as Creator / Contributor
-                          </label>
-                        </div>
-                        {otpForm.wantsCreator && (
-                          <input
-                            type="text"
-                            placeholder="Studio / Brand Name"
-                            value={otpForm.studioName}
-                            onChange={(e) =>
-                              setOtpForm({
-                                ...otpForm,
-                                studioName: e.target.value,
-                              })
-                            }
-                            className="form-control form-control-sm mt-2"
-                          />
-                        )}
-                      </div>
-
-                      {loginError && (
-                        <div className="alert alert-danger py-2 small">
-                          {loginError}
-                        </div>
-                      )}
-
-                      <div className="d-grid">
-                        <button
-                          type="submit"
-                          disabled={authBusy}
-                          className="btn fw-semibold py-2"
-                          style={{
-                            backgroundColor: "#8B1E24",
-                            color: "#FFFFFF",
-                            borderRadius: "10px",
-                          }}
+              <div className="modal-content border-0 bg-transparent shadow-none">
+                <div className="noel-glass-auth-card">
+                  <div className="noel-glass-auth-inner">
+                    <div className="d-flex justify-content-between align-items-start mb-3">
+                      <div>
+                        <h3 className="fw-bold mb-1" style={{ fontSize: "1.8rem" }}>
+                          {authMode === "register"
+                            ? "Create account"
+                            : authMode === "otp"
+                              ? "Quick OTP"
+                              : authMode === "complete-phone"
+                                ? "Add mobile number"
+                                : "Sign in"}
+                        </h3>
+                        <p
+                          className="mb-0 small"
+                          style={{ color: "rgba(250, 246, 240, 0.78)" }}
                         >
-                          {authBusy ? "Verifying..." : "Verify OTP & Sign In"}
-                        </button>
+                          {authMode === "register"
+                            ? "Email & mobile required, or use Google + mobile."
+                            : authMode === "otp"
+                              ? "Verify with a 6-digit code."
+                              : authMode === "complete-phone"
+                                ? "One last step to finish your Noel & Co. account."
+                                : "Good to see you again."}
+                        </p>
                       </div>
-                    </form>
-                  ) : (
-                  <form onSubmit={handleLoginSubmit} noValidate>
-                    {authMode === "register" && (
-                      <div className="mb-3">
-                        <label className="form-label small fw-semibold">
-                          Full Name *
-                        </label>
-                        <input
-                          type="text"
-                          value={loginForm.name}
-                          onChange={(e) =>
-                            setLoginForm({ ...loginForm, name: e.target.value })
-                          }
-                          placeholder="Clara Vance"
-                          className="form-control"
-                        />
-                      </div>
-                    )}
-
-                    <div className="mb-3">
-                      <label className="form-label small fw-semibold">
-                        Email Address *
-                      </label>
-                      <input
-                        type="email"
-                        value={loginForm.email}
-                        onChange={(e) =>
-                          setLoginForm({ ...loginForm, email: e.target.value })
-                        }
-                        placeholder="clara@example.com"
-                        className="form-control"
-                      />
-                    </div>
-
-                    <div className="mb-3">
-                      <label className="form-label small fw-semibold">
-                        Password * {authMode === "register" && "(min 6 chars)"}
-                      </label>
-                      <input
-                        type="password"
-                        value={loginForm.password}
-                        onChange={(e) =>
-                          setLoginForm({
-                            ...loginForm,
-                            password: e.target.value,
-                          })
-                        }
-                        placeholder="••••••••"
-                        className="form-control"
-                      />
-                    </div>
-
-                    {authMode === "register" && (
-                      <div className="p-3 rounded-3 bg-white border mb-3">
-                        <div className="form-check">
-                          <input
-                            id="join-creator-check"
-                            type="checkbox"
-                            checked={loginForm.wantsCreator}
-                            onChange={(e) =>
-                              setLoginForm({
-                                ...loginForm,
-                                wantsCreator: e.target.checked,
-                              })
-                            }
-                            className="form-check-input"
-                          />
-                          <label
-                            htmlFor="join-creator-check"
-                            className="form-check-label small fw-semibold"
-                          >
-                            Join as a Creator / Contributor (publish custom designs)
-                          </label>
-                        </div>
-
-                        {loginForm.wantsCreator && (
-                          <div className="mt-2 d-flex flex-column gap-2">
-                            <input
-                              type="text"
-                              placeholder="Studio / Brand Name"
-                              value={loginForm.studioName}
-                              onChange={(e) =>
-                                setLoginForm({
-                                  ...loginForm,
-                                  studioName: e.target.value,
-                                })
-                              }
-                              className="form-control form-control-sm"
-                            />
-                            <input
-                              type="url"
-                              placeholder="Portfolio URL (optional)"
-                              value={loginForm.portfolioUrl}
-                              onChange={(e) =>
-                                setLoginForm({
-                                  ...loginForm,
-                                  portfolioUrl: e.target.value,
-                                })
-                              }
-                              className="form-control form-control-sm"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Short bio / design style"
-                              value={loginForm.bio}
-                              onChange={(e) =>
-                                setLoginForm({
-                                  ...loginForm,
-                                  bio: e.target.value,
-                                })
-                              }
-                              className="form-control form-control-sm"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {loginError && (
-                      <div className="alert alert-danger py-2 small">
-                        {loginError}
-                      </div>
-                    )}
-
-                    <div className="d-grid gap-2 mt-3">
-                      <button
-                        type="submit"
-                        disabled={authBusy}
-                        className="btn fw-semibold py-2"
-                        style={{
-                          backgroundColor: "#8B1E24",
-                          color: "#FFFFFF",
-                          borderRadius: "10px",
-                        }}
-                      >
-                        {authBusy
-                          ? "Please wait..."
-                          : authMode === "register"
-                            ? "Create Account"
-                            : "Sign In"}
-                      </button>
 
                       <button
                         type="button"
-                        disabled={authBusy}
-                        onClick={() => {
-                          if (!googleOAuthStatus.configured) {
-                            setLoginError(
-                              `Google OAuth needs GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env (Redirect URI: ${googleOAuthStatus.redirectUri || `${window.location.origin}/api/auth/google/callback`}).`,
-                            );
-                            return;
-                          }
-                          window.location.href = getGoogleOAuthStartUrl({
-                            wantsCreator:
-                              authMode === "register" && loginForm.wantsCreator,
-                          });
-                        }}
-                        className="btn fw-semibold py-2 d-flex align-items-center justify-content-center gap-2"
+                        aria-label="Close"
+                        onClick={() => setLoginModalOpen(false)}
+                        className="btn btn-sm rounded-circle text-white"
                         style={{
-                          backgroundColor: "#FFFFFF",
-                          color: "#23140E",
-                          border: "1px solid rgba(35, 20, 14, 0.22)",
-                          borderRadius: "10px",
+                          width: "32px",
+                          height: "32px",
+                          backgroundColor: "rgba(250, 246, 240, 0.12)",
+                          border: "1px solid rgba(230, 199, 126, 0.3)",
                         }}
                       >
-                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                          <path
-                            fill="#4285F4"
-                            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                          />
-                        </svg>
-                        <span>
-                          Continue with Google
-                          {!googleOAuthStatus.checked
-                            ? ""
-                            : googleOAuthStatus.configured
-                              ? ""
-                              : " (Setup .env)"}
-                        </span>
+                        <i className="bi bi-x-lg" style={{ fontSize: "0.75rem" }} />
                       </button>
-
-                      <div className="row g-2">
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            disabled={authBusy}
-                            onClick={() => handleDemoLogin("creator")}
-                            className="btn btn-sm w-100 fw-semibold py-2"
-                            style={{
-                              backgroundColor: "#FFFFFF",
-                              color: "#23140E",
-                              border: "1px solid rgba(200, 155, 60, 0.65)",
-                              borderRadius: "10px",
-                            }}
-                          >
-                            Demo Creator
-                          </button>
-                        </div>
-                        <div className="col-6">
-                          <button
-                            type="button"
-                            disabled={authBusy}
-                            onClick={() => handleDemoLogin("admin")}
-                            className="btn btn-sm w-100 fw-semibold py-2"
-                            style={{
-                              backgroundColor: "#23140E",
-                              color: "#E6C77E",
-                              border: "1px solid rgba(200, 155, 60, 0.65)",
-                              borderRadius: "10px",
-                            }}
-                          >
-                            Demo Admin
-                          </button>
-                        </div>
-                      </div>
                     </div>
-                  </form>
-                  )}
+
+                    {pendingCheckoutAction?.template && (
+                      <div
+                        className="py-2 px-3 rounded-3 small mb-3"
+                        style={{
+                          backgroundColor: "rgba(230, 199, 126, 0.2)",
+                          border: "1px solid rgba(230, 199, 126, 0.45)",
+                          color: "#FAF6F0",
+                        }}
+                      >
+                        Sign in to unlock{" "}
+                        <strong>{pendingCheckoutAction.template.title}</strong>
+                      </div>
+                    )}
+
+                    {authMode === "complete-phone" ? (
+                      <form onSubmit={handleCompletePhoneSubmit} noValidate>
+                        {user?.email && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3 d-flex align-items-center gap-2"
+                            style={{
+                              backgroundColor: "rgba(230, 199, 126, 0.14)",
+                              border: "1px solid rgba(230, 199, 126, 0.35)",
+                            }}
+                          >
+                            <i className="bi bi-google" />
+                            <span>
+                              Signed in as <strong>{user.email}</strong>
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="mb-3">
+                          <label
+                            className="form-label small mb-1"
+                            style={{ color: "rgba(250,246,240,0.88)" }}
+                          >
+                            Mobile number *
+                          </label>
+                          <input
+                            type="tel"
+                            value={loginForm.phone}
+                            onChange={(e) =>
+                              setLoginForm({
+                                ...loginForm,
+                                phone: e.target.value,
+                              })
+                            }
+                            placeholder="+919876543210"
+                            className="form-control noel-glass-input"
+                          />
+                        </div>
+
+                        {loginError && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(185, 28, 28, 0.32)",
+                              border: "1px solid rgba(248, 113, 113, 0.5)",
+                            }}
+                          >
+                            {loginError}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="btn w-100 noel-glass-cta mb-3"
+                        >
+                          {authBusy ? "Saving..." : "Save mobile & Continue →"}
+                        </button>
+
+                        <div className="text-center small">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              logoutUserSession();
+                              setUser(null);
+                              setAuthMode("login");
+                              setLoginError("");
+                            }}
+                            className="btn btn-link btn-sm text-white p-0 fw-semibold"
+                          >
+                            Use a different account
+                          </button>
+                        </div>
+                      </form>
+                    ) : authMode === "otp" ? (
+                      <form onSubmit={handleVerifyOtp} noValidate>
+                        <div className="d-flex gap-2 mb-3">
+                          {[
+                            {
+                              id: "email",
+                              label: "Email OTP",
+                              icon: "bi-envelope",
+                              ready: otpStatus.emailConfigured,
+                            },
+                            {
+                              id: "sms",
+                              label: "Mobile OTP",
+                              icon: "bi-phone",
+                              ready: otpStatus.smsConfigured,
+                            },
+                          ].map((ch) => (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              onClick={() => {
+                                setOtpForm((prev) => ({
+                                  ...prev,
+                                  channel: ch.id,
+                                  identifier: "",
+                                  otp: "",
+                                }));
+                                setOtpSentInfo(null);
+                                setLoginError("");
+                              }}
+                              className="btn flex-grow-1 noel-glass-pill d-inline-flex align-items-center justify-content-center gap-1"
+                              style={{
+                                backgroundColor:
+                                  otpForm.channel === ch.id
+                                    ? "#FAF6F0"
+                                    : "rgba(250, 246, 240, 0.1)",
+                                color:
+                                  otpForm.channel === ch.id
+                                    ? "#23140E"
+                                    : "#FAF6F0",
+                              }}
+                            >
+                              <i className={`bi ${ch.icon}`} />
+                              <span>{ch.label}</span>
+                              {otpStatus.checked && ch.ready && (
+                                <span
+                                  className="rounded-circle d-inline-block"
+                                  style={{
+                                    width: "6px",
+                                    height: "6px",
+                                    backgroundColor: "#22c55e",
+                                  }}
+                                />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mb-3">
+                          <label
+                            className="form-label small mb-1"
+                            style={{ color: "rgba(250,246,240,0.88)" }}
+                          >
+                            {otpForm.channel === "email"
+                              ? "Email address"
+                              : "Mobile number"}
+                          </label>
+                          <div className="d-flex gap-2">
+                            <input
+                              type={otpForm.channel === "email" ? "email" : "tel"}
+                              value={otpForm.identifier}
+                              onChange={(e) =>
+                                setOtpForm({
+                                  ...otpForm,
+                                  identifier: e.target.value,
+                                })
+                              }
+                              placeholder={
+                                otpForm.channel === "email"
+                                  ? "you@studio.com"
+                                  : "+919876543210"
+                              }
+                              className="form-control noel-glass-input"
+                            />
+                            <button
+                              type="button"
+                              disabled={authBusy || otpCooldown > 0}
+                              onClick={handleSendOtp}
+                              className="btn flex-shrink-0 px-3 fw-semibold"
+                              style={{
+                                backgroundColor: "rgba(230, 199, 126, 0.22)",
+                                border: "1px solid rgba(230, 199, 126, 0.38)",
+                                color: "#FAF6F0",
+                                borderRadius: "12px",
+                                fontSize: "0.82rem",
+                              }}
+                            >
+                              {otpCooldown > 0 ? `${otpCooldown}s` : "Send"}
+                            </button>
+                          </div>
+                        </div>
+
+                        {otpSentInfo && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(34, 197, 94, 0.2)",
+                              border: "1px solid rgba(34, 197, 94, 0.45)",
+                            }}
+                          >
+                            Code sent to <strong>{otpSentInfo.identifier}</strong>
+                          </div>
+                        )}
+
+                        <div className="mb-3">
+                          <label
+                            className="form-label small mb-1"
+                            style={{ color: "rgba(250,246,240,0.88)" }}
+                          >
+                            6-digit code
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={otpForm.otp}
+                            onChange={(e) =>
+                              setOtpForm({
+                                ...otpForm,
+                                otp: e.target.value.replace(/\D/g, "").slice(0, 6),
+                              })
+                            }
+                            placeholder="• • • • • •"
+                            className="form-control noel-glass-input text-center fw-bold"
+                            style={{ letterSpacing: "0.3em" }}
+                          />
+                        </div>
+
+                        {loginError && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(185, 28, 28, 0.32)",
+                              border: "1px solid rgba(248, 113, 113, 0.5)",
+                            }}
+                          >
+                            {loginError}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="btn w-100 noel-glass-cta mb-3"
+                        >
+                          {authBusy ? "Verifying..." : "Verify & Sign in →"}
+                        </button>
+
+                        <div className="text-center small">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthMode("login");
+                              setLoginError("");
+                            }}
+                            className="btn btn-link btn-sm text-white p-0 fw-semibold"
+                          >
+                            Back to password sign in
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <form onSubmit={handleLoginSubmit} noValidate>
+                        {authMode === "register" && (
+                          <div className="mb-2">
+                            <label
+                              className="form-label small mb-1"
+                              style={{ color: "rgba(250,246,240,0.88)" }}
+                            >
+                              Full name *
+                            </label>
+                            <input
+                              type="text"
+                              value={loginForm.name}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  name: e.target.value,
+                                })
+                              }
+                              placeholder="Clara Vance"
+                              className="form-control noel-glass-input"
+                            />
+                          </div>
+                        )}
+
+                        <div className={authMode === "register" ? "mb-2" : "mb-3"}>
+                          <label
+                            className="form-label small mb-1"
+                            style={{ color: "rgba(250,246,240,0.88)" }}
+                          >
+                            {authMode === "register"
+                              ? "Email address *"
+                              : "Email or mobile number"}
+                          </label>
+                          <input
+                            type={authMode === "register" ? "email" : "text"}
+                            value={loginForm.email}
+                            onChange={(e) =>
+                              setLoginForm({
+                                ...loginForm,
+                                email: e.target.value,
+                              })
+                            }
+                            placeholder={
+                              authMode === "register"
+                                ? "you@studio.com"
+                                : "you@studio.com or +91..."
+                            }
+                            className="form-control noel-glass-input"
+                          />
+                        </div>
+
+                        {authMode === "register" && (
+                          <div className="mb-2">
+                            <label
+                              className="form-label small mb-1"
+                              style={{ color: "rgba(250,246,240,0.88)" }}
+                            >
+                              Mobile number *
+                            </label>
+                            <input
+                              type="tel"
+                              value={loginForm.phone}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  phone: e.target.value,
+                                })
+                              }
+                              placeholder="+919876543210"
+                              className="form-control noel-glass-input"
+                            />
+                          </div>
+                        )}
+
+                        <div className="mb-3">
+                          <label
+                            className="form-label small mb-1"
+                            style={{ color: "rgba(250,246,240,0.88)" }}
+                          >
+                            Password {authMode === "register" ? "*" : ""}
+                          </label>
+                          <div className="position-relative">
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              value={loginForm.password}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  password: e.target.value,
+                                })
+                              }
+                              placeholder="••••••••"
+                              className="form-control noel-glass-input pe-5"
+                            />
+                            <button
+                              type="button"
+                              aria-label={
+                                showPassword ? "Hide password" : "Show password"
+                              }
+                              onClick={() => setShowPassword((p) => !p)}
+                              className="btn btn-sm position-absolute top-50 end-0 translate-middle-y me-1 text-white border-0 bg-transparent"
+                              style={{ opacity: 0.8 }}
+                            >
+                              <i
+                                className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+
+                        {authMode === "login" ? (
+                          <div className="d-flex align-items-center justify-content-between mb-3 small">
+                            <div className="form-check mb-0">
+                              <input
+                                id="noel-remember-me"
+                                type="checkbox"
+                                checked={rememberMe}
+                                onChange={(e) =>
+                                  setRememberMe(e.target.checked)
+                                }
+                                className="form-check-input"
+                              />
+                              <label
+                                htmlFor="noel-remember-me"
+                                className="form-check-label"
+                                style={{ color: "rgba(250,246,240,0.84)" }}
+                              >
+                                Remember me
+                              </label>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthMode("otp");
+                                setLoginError("");
+                              }}
+                              className="btn btn-link btn-sm p-0 text-white"
+                              style={{
+                                textDecoration: "underline",
+                                opacity: 0.88,
+                              }}
+                            >
+                              Sign in with OTP?
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="mb-3">
+                            <div className="form-check">
+                              <input
+                                id="join-creator-check"
+                                type="checkbox"
+                                checked={loginForm.wantsCreator}
+                                onChange={(e) =>
+                                  setLoginForm({
+                                    ...loginForm,
+                                    wantsCreator: e.target.checked,
+                                  })
+                                }
+                                className="form-check-input"
+                              />
+                              <label
+                                htmlFor="join-creator-check"
+                                className="form-check-label small"
+                                style={{ color: "rgba(250,246,240,0.88)" }}
+                              >
+                                Join as a Creator (publish designs)
+                              </label>
+                            </div>
+                            {loginForm.wantsCreator && (
+                              <input
+                                type="text"
+                                placeholder="Studio / Brand Name"
+                                value={loginForm.studioName}
+                                onChange={(e) =>
+                                  setLoginForm({
+                                    ...loginForm,
+                                    studioName: e.target.value,
+                                  })
+                                }
+                                className="form-control noel-glass-input mt-2"
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        {loginError && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(185, 28, 28, 0.32)",
+                              border: "1px solid rgba(248, 113, 113, 0.5)",
+                            }}
+                          >
+                            {loginError}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="btn w-100 noel-glass-cta"
+                        >
+                          {authBusy
+                            ? "Please wait..."
+                            : authMode === "register"
+                              ? "Create account →"
+                              : "Sign in →"}
+                        </button>
+                      </form>
+                    )}
+
+                    {/* Divider + Continue Options */}
+                    {authMode !== "complete-phone" && (
+                      <>
+                        <div className="d-flex align-items-center gap-3 my-3">
+                          <div
+                            className="flex-grow-1"
+                            style={{
+                              height: "1px",
+                              backgroundColor: "rgba(230,199,126,0.24)",
+                            }}
+                          />
+                          <span
+                            className="small"
+                            style={{
+                              color: "rgba(250,246,240,0.72)",
+                              fontSize: "0.75rem",
+                            }}
+                          >
+                            {authMode === "register"
+                              ? "or create with Google + mobile"
+                              : "or continue with"}
+                          </span>
+                          <div
+                            className="flex-grow-1"
+                            style={{
+                              height: "1px",
+                              backgroundColor: "rgba(230,199,126,0.24)",
+                            }}
+                          />
+                        </div>
+
+                        {authMode === "register" ? (
+                          <div className="mb-3">
+                            <button
+                              type="button"
+                              disabled={authBusy}
+                              onClick={() => {
+                                if (!googleOAuthStatus.configured) {
+                                  setLoginError(
+                                    "Google OAuth needs GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env.",
+                                  );
+                                  return;
+                                }
+                                window.location.href = getGoogleOAuthStartUrl({
+                                  wantsCreator: loginForm.wantsCreator,
+                                  phone: loginForm.phone.trim(),
+                                });
+                              }}
+                              className="btn w-100 noel-glass-icon-btn"
+                            >
+                              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                  fill="#4285F4"
+                                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                                />
+                              </svg>
+                              <span>Continue with Google (+ Mobile)</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="row g-2 mb-3">
+                            <div className="col-4">
+                              <button
+                                type="button"
+                                disabled={authBusy}
+                                title="Continue with Google"
+                                aria-label="Continue with Google"
+                                onClick={() => {
+                                  if (!googleOAuthStatus.configured) {
+                                    setLoginError(
+                                      "Google OAuth needs GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env.",
+                                    );
+                                    return;
+                                  }
+                                  window.location.href = getGoogleOAuthStartUrl({
+                                    wantsCreator: false,
+                                  });
+                                }}
+                                className="btn w-100 noel-glass-icon-btn"
+                              >
+                                <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path
+                                    fill="#4285F4"
+                                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                                  />
+                                  <path
+                                    fill="#34A853"
+                                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                                  />
+                                  <path
+                                    fill="#FBBC05"
+                                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                                  />
+                                  <path
+                                    fill="#EA4335"
+                                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
+                            <div className="col-4">
+                              <button
+                                type="button"
+                                disabled={authBusy}
+                                title="Mobile SMS OTP"
+                                aria-label="Sign in with Mobile OTP"
+                                onClick={() => {
+                                  setAuthMode("otp");
+                                  setOtpForm((p) => ({
+                                    ...p,
+                                    channel: "sms",
+                                    identifier: "",
+                                    otp: "",
+                                  }));
+                                  setOtpSentInfo(null);
+                                  setLoginError("");
+                                }}
+                                className="btn w-100 noel-glass-icon-btn"
+                              >
+                                <i className="bi bi-phone fs-5" />
+                              </button>
+                            </div>
+                            <div className="col-4">
+                              <button
+                                type="button"
+                                disabled={authBusy}
+                                title="Email OTP"
+                                aria-label="Sign in with Email OTP"
+                                onClick={() => {
+                                  setAuthMode("otp");
+                                  setOtpForm((p) => ({
+                                    ...p,
+                                    channel: "email",
+                                    identifier: "",
+                                    otp: "",
+                                  }));
+                                  setOtpSentInfo(null);
+                                  setLoginError("");
+                                }}
+                                className="btn w-100 noel-glass-icon-btn"
+                              >
+                                <i className="bi bi-envelope fs-5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="text-center small mb-2">
+                          {authMode === "register" ? (
+                            <span style={{ color: "rgba(250,246,240,0.82)" }}>
+                              Already have an account?{" "}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthMode("login");
+                                  setLoginError("");
+                                }}
+                                className="btn btn-link btn-sm p-0 text-white fw-bold"
+                                style={{ textDecoration: "underline" }}
+                              >
+                                Sign in
+                              </button>
+                            </span>
+                          ) : (
+                            <span style={{ color: "rgba(250,246,240,0.82)" }}>
+                              New to Noel &amp; Co.?{" "}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthMode("register");
+                                  setLoginError("");
+                                }}
+                                className="btn btn-link btn-sm p-0 text-white fw-bold"
+                                style={{ textDecoration: "underline" }}
+                              >
+                                Create an account
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    <div
+                      className="text-center"
+                      style={{
+                        fontSize: "0.7rem",
+                        color: "rgba(255,255,255,0.58)",
+                      }}
+                    >
+                      Quick test:{" "}
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => handleDemoLogin("creator")}
+                        className="btn btn-link p-0 text-white-50"
+                        style={{ fontSize: "0.7rem" }}
+                      >
+                        Demo Creator
+                      </button>
+                      {" · "}
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => handleDemoLogin("admin")}
+                        className="btn btn-link p-0 text-white-50"
+                        style={{ fontSize: "0.7rem" }}
+                      >
+                        Demo Admin
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

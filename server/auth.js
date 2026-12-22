@@ -91,6 +91,7 @@ export function createOAuthState(data = {}) {
   const payload = {
     nonce: randomBytes(12).toString("hex"),
     wantsCreator: Boolean(data.wantsCreator),
+    phone: typeof data.phone === "string" ? data.phone : "",
     returnOrigin:
       typeof data.returnOrigin === "string" ? data.returnOrigin : "",
     exp: Date.now() + OAUTH_STATE_TTL_MS,
