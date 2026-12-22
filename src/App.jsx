@@ -29,6 +29,7 @@ import {
   BabyShowerPage,
   WeddingPage,
   HomeInvitationExamplesRow,
+  CustomAssetStudio,
 } from "./adult_bday.jsx";
 
 const MENU_CATEGORIES = [
@@ -568,7 +569,7 @@ export default function App() {
   const [catalogRefreshTick, setCatalogRefreshTick] = useState(0);
 
   // Custom Upload & Greeting Card Preview States
-  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [customStudioOpen, setCustomStudioOpen] = useState(false);
   const [infoModalTab, setInfoModalTab] = useState(null);
   const [contactForm, setContactForm] = useState({
     name: "",
@@ -578,15 +579,12 @@ export default function App() {
   });
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [appliedRole, setAppliedRole] = useState("");
-  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState(null);
-  const [uploadedFileName, setUploadedFileName] = useState("");
   const [selectedGreetingTab, setSelectedGreetingTab] =
     useState("Christmas Card");
   // const [customVideoUrl, setCustomVideoUrl] = useState(null);
   const searchInputRef = useRef(null);
   const heroSliderRef = useRef(null);
   // const videoInputRef = useRef(null);
-  const cardUploadInputRef = useRef(null);
 
   useEffect(() => {
     const stylesheets = [
@@ -623,7 +621,7 @@ export default function App() {
         setLoginModalOpen(false);
         setProfileModalOpen(false);
         setAdminModalOpen(false);
-        setUploadModalOpen(false);
+        setCustomStudioOpen(false);
         setInfoModalTab(null);
       }
     };
@@ -776,7 +774,7 @@ export default function App() {
     }
 
     if (categoryName === "Upload Your Own") {
-      setUploadModalOpen(true);
+      setCustomStudioOpen(true);
     }
   };
 
@@ -794,15 +792,6 @@ export default function App() {
     }
   };
   */
-
-  const handleCustomCardUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setUploadedPreviewUrl(URL.createObjectURL(file));
-      setUploadedFileName(file.name);
-      setActiveCategory("Upload Your Own");
-    }
-  };
 
   const formatUserForState = (apiUser) => ({
     ...apiUser,
@@ -1877,7 +1866,7 @@ export default function App() {
 
               {/* <button
                 type="button"
-                onClick={() => setUploadModalOpen(true)}
+                onClick={() => setCustomStudioOpen(true)}
                 className="noel-upload-nav-btn d-none d-xl-inline-flex"
               >
                 <i className="bi bi-upload" />
@@ -2430,9 +2419,7 @@ export default function App() {
                         Upload Your Own Artwork
                       </h3>
                       <p className="text-muted mb-3">
-                        {uploadedFileName
-                          ? `Loaded custom file: ${uploadedFileName}`
-                          : "Upload your own illustration or holiday photo to pair with Noel & Co. stationery."}
+                        "Upload an image, customize your card text and envelope, and preview every change live."
                       </p>
                     </div>
 
@@ -2440,7 +2427,7 @@ export default function App() {
                       <span className="small text-muted">PNG, JPG &amp; SVG</span>
                       <button
                         type="button"
-                        onClick={() => setUploadModalOpen(true)}
+                        onClick={() => setCustomStudioOpen(true)}
                         className="btn btn-sm fw-semibold px-3 py-2"
                         style={{
                           backgroundColor: "#8B1E24",
@@ -2713,7 +2700,7 @@ export default function App() {
                 ))}
                 <button
                   type="button"
-                  onClick={() => setUploadModalOpen(true)}
+                  onClick={() => setCustomStudioOpen(true)}
                   className="noel-footer-link"
                 >
                   <i className="bi bi-cloud-arrow-up" />
@@ -3986,87 +3973,8 @@ export default function App() {
         </>
       )}
 
-      {/* UPLOAD MODAL */}
-      {uploadModalOpen && (
-        <>
-          <div
-            className="modal-backdrop fade show"
-            onClick={() => setUploadModalOpen(false)}
-            style={{ zIndex: 1090 }}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="modal fade show d-block"
-            style={{ zIndex: 1095 }}
-            onClick={() => setUploadModalOpen(false)}
-          >
-            <div
-              className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div
-                className="modal-content border-0 shadow-lg"
-                style={{ backgroundColor: "#FAF6F0", borderRadius: "18px" }}
-              >
-                <div className="modal-header border-bottom">
-                  <h5 className="modal-title font-serif-editorial fw-bold">
-                    Upload Your Own Invitation
-                  </h5>
-                  <button
-                    type="button"
-                    className="btn-close shadow-none"
-                    onClick={() => setUploadModalOpen(false)}
-                  />
-                </div>
-                <div className="modal-body p-4 text-center">
-                  <input
-                    ref={cardUploadInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleCustomCardUpload}
-                    className="d-none"
-                  />
-                  <div
-                    onClick={() => cardUploadInputRef.current?.click()}
-                    className="p-4 rounded-4 mb-3 bg-white"
-                    style={{
-                      border: "2px dashed #C89B3C",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {uploadedPreviewUrl ? (
-                      <img
-                        src={uploadedPreviewUrl}
-                        alt="Custom preview"
-                        className="img-fluid rounded-3"
-                        style={{ maxHeight: "190px" }}
-                      />
-                    ) : (
-                      <>
-                        <i
-                          className="bi bi-cloud-arrow-up display-5 d-block mb-2"
-                          style={{ color: "#8B1E24" }}
-                        />
-                        <div className="fw-semibold">
-                          Click to Choose Your Card Artwork
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setUploadModalOpen(false)}
-                    className="btn btn-sm px-4 fw-semibold"
-                    style={{ backgroundColor: "#8B1E24", color: "#FFFFFF" }}
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
+      {customStudioOpen && (
+        <CustomAssetStudio onClose={() => setCustomStudioOpen(false)} />
       )}
 
       {/* COMPANY, CONTACT, CAREERS & LEGAL MODAL */}

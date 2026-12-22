@@ -2295,6 +2295,7 @@ const FullInteractivePreviewModal = ({
   user,
   isPurchased,
   initialEditorOpen = false,
+  initialEditorTab = "text",
   onRequireLogin,
   onOpenPaymentModal,
   onSaveTemplateDesign,
@@ -2304,7 +2305,11 @@ const FullInteractivePreviewModal = ({
   const [cardElevated, setCardElevated] = useState(false);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
   const [showCustomizer, setShowCustomizer] = useState(initialEditorOpen);
-  const [editorTab, setEditorTab] = useState("text"); // "text" | "envelope" | "asset"
+  const [editorTab, setEditorTab] = useState(initialEditorTab);
+  const [customTitle, setCustomTitle] = useState(template?.title || "");
+  const [rightsConfirmed, setRightsConfirmed] = useState(
+    Boolean(template?.rightsConfirmed),
+  );
   const [isExporting, setIsExporting] = useState(false);
   const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState({
@@ -2492,13 +2497,40 @@ const FullInteractivePreviewModal = ({
 
   const handleSaveCustomization = async () => {
     if (typeof onSaveTemplateDesign !== "function") return;
+    if (template?.isCustomAssetDraft && !rightsConfirmed) {
+      setSaveFeedback({
+        status: "error",
+        message: "Confirm that you own or have permission to use this artwork before publishing.",
+      });
+      return;
+    }
+    if (template?.isCustomAssetDraft && !customTitle.trim()) {
+      setSaveFeedback({
+        status: "error",
+        message: "Add a title for this invitation before publishing.",
+      });
+      return;
+    }
+    if (template?.isCustomAssetDraft && assetUrl === template.assetUrl) {
+      setSaveFeedback({
+        status: "error",
+        message: "Upload your artwork before publishing this static asset.",
+      });
+      return;
+    }
+    if (!user) {
+      onRequireLogin(null, () => handleSaveCustomization());
+      return;
+    }
     setSaveFeedback({ status: "saving", message: "" });
     try {
       const saved = await onSaveTemplateDesign(template, {
+        title: template?.isCustomAssetDraft ? customTitle.trim() : template?.title,
         textZones: zones,
         defaultEnvelopeId: envelopeId,
         defaultSealText: sealText.trim() || "N&C",
         assetUrl,
+        rightsConfirmed,
         photoSlot: template?.photoSlot
           ? {
               ...template.photoSlot,
@@ -2510,9 +2542,11 @@ const FullInteractivePreviewModal = ({
       });
       setSaveFeedback({
         status: "saved",
-        message: template?.isBuiltIn
-          ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
-          : "Changes saved to your grid & MongoDB!",
+        message: template?.isCustomAssetDraft
+          ? `Published "${saved?.title || customTitle}" to your grid!`
+          : template?.isBuiltIn
+            ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
+            : "Changes saved to your grid & MongoDB!",
       });
       setTimeout(
         () => setSaveFeedback({ status: "idle", message: "" }),
@@ -2685,7 +2719,10 @@ const FullInteractivePreviewModal = ({
               <button
                 type="button"
                 onClick={handleSaveCustomization}
-                disabled={saveFeedback.status === "saving"}
+                disabled={
+                  saveFeedback.status === "saving" ||
+                  (template?.isCustomAssetDraft && !rightsConfirmed)
+                }
                 className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 nc-topbar-back-btn"
                 style={{
                   backgroundColor: "#1B3B2B",
@@ -2698,7 +2735,9 @@ const FullInteractivePreviewModal = ({
                   {saveFeedback.status === "saving"
                     ? "Saving..."
                     : template?.isBuiltIn
-                      ? "Save Copy"
+                      ? template?.isCustomAssetDraft
+                        ? "Publish to Grid"
+                        : "Save Copy"
                       : "Save Changes"}
                 </span>
               </button>
@@ -2747,7 +2786,18 @@ const FullInteractivePreviewModal = ({
           <header className="nc-editor-workspace-header">
             <div>
               <span className="nc-micro-label text-uppercase">Noel &amp; Co. Studio</span>
-              <h2 className="nc-font-serif mb-0">{template?.title}</h2>
+              {template?.isCustomAssetDraft ? (
+                <input
+                  type="text"
+                  aria-label="Invitation title"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  className="form-control form-control-sm nc-editor-title-input"
+                  placeholder="Name your invitation"
+                />
+              ) : (
+                <h2 className="nc-font-serif mb-0">{template?.title}</h2>
+              )}
             </div>
             <button
               type="button"
@@ -2812,14 +2862,22 @@ const FullInteractivePreviewModal = ({
                     <button
                       type="button"
                       onClick={handleSaveCustomization}
-                      disabled={saveFeedback.status === "saving"}
+                      disabled={
+                        saveFeedback.status === "saving" ||
+                        (template?.isCustomAssetDraft &&
+                          (!rightsConfirmed ||
+                            !customTitle.trim() ||
+                            assetUrl === template.assetUrl))
+                      }
                       className="btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 nc-btn-pine"
                     >
                       <Save size={13} style={{ color: "#C5A059" }} />
                       <span>
                         {saveFeedback.status === "saving"
                           ? "Saving..."
-                          : template?.isBuiltIn
+                          : template?.isCustomAssetDraft
+                            ? "Publish to Grid"
+                            : template?.isBuiltIn
                             ? "Save as My Design"
                             : "Save to MongoDB"}
                       </span>
@@ -3196,6 +3254,19 @@ const FullInteractivePreviewModal = ({
                           className="d-none"
                         />
                       </label>
+                      <input
+                        type="url"
+                        aria-label="Paste artwork image URL"
+                        value={
+                          assetUrl === template.assetUrl || assetUrl.startsWith("data:")
+                            ? ""
+                            : assetUrl
+                        }
+                        onChange={(e) => setAssetUrl(e.target.value)}
+                        placeholder="Or paste an artwork image URL"
+                        className="form-control form-control-sm nc-input-ivory"
+                        style={{ maxWidth: "320px" }}
+                      />
 
                       {assetUrl !== template.assetUrl && (
                         <button
@@ -3208,6 +3279,26 @@ const FullInteractivePreviewModal = ({
                       )}
                     </div>
                   </div>
+
+                  {template?.isCustomAssetDraft && (
+                    <div className="col-12">
+                      <div className="form-check rounded-3 border bg-light p-3 ps-5">
+                        <input
+                          id="custom-asset-rights-confirmation"
+                          type="checkbox"
+                          checked={rightsConfirmed}
+                          onChange={(e) => setRightsConfirmed(e.target.checked)}
+                          className="form-check-input"
+                        />
+                        <label
+                          htmlFor="custom-asset-rights-confirmation"
+                          className="form-check-label small"
+                        >
+                          I created this artwork or have permission to publish it.
+                        </label>
+                      </div>
+                    </div>
+                  )}
 
                   {template?.photoSlot && (
                     <div className="col-12 col-md-6">
@@ -4374,13 +4465,14 @@ const NoelScopedStyles = () => (
     .nc-seal-hidden { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
 
     /* Interactive Studio Modal */
-    .nc-interactive-modal { z-index: 1050; transition: background-color 0.5s ease, color 0.5s ease; }
+    .nc-interactive-modal { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1050; overflow: auto; transition: background-color 0.5s ease, color 0.5s ease; }
     .nc-sticky-topbar { z-index: 1040; backdrop-filter: blur(8px); }
     .nc-topbar-back-btn { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
     .nc-colorway-dot { width: 18px; height: 18px; border: none; }
-    .nc-editor-workspace { position: fixed; inset: 0; z-index: 1060; display: flex; flex-direction: column; overflow: hidden; background: #f7f3ec; color: #1c1917; }
+    .nc-editor-workspace { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1060; display: flex; flex-direction: column; overflow: hidden; background: #f7f3ec; color: #1c1917; }
     .nc-editor-workspace-header { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem clamp(1rem, 3vw, 2.5rem); background: rgba(255, 253, 249, 0.96); border-bottom: 1px solid rgba(197, 160, 89, 0.35); box-shadow: 0 8px 26px rgba(35, 20, 14, 0.06); }
     .nc-editor-workspace-header h2 { font-size: clamp(1.2rem, 2.2vw, 1.7rem); }
+    .nc-editor-title-input { width: min(60vw, 360px); margin-top: 0.35rem; }
     .nc-editor-close { color: #1c1917; background: #fffdf9; border: 1px solid rgba(197, 160, 89, 0.65); }
     .nc-editor-close:hover { color: #fffdf9; background: #1b3b2b; }
     .nc-editor-workspace-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); flex: 1; min-height: 0; }
@@ -4431,7 +4523,7 @@ const NoelScopedStyles = () => (
       .nc-editor-workspace-header { position: sticky; top: 0; z-index: 1; }
       .nc-editor-workspace-body { display: flex; flex-direction: column; overflow: visible; }
       .nc-editor-controls { order: 1; overflow: visible; border-right: 0; }
-      .nc-editor-live-preview { order: 0; min-height: 56vh; }
+      .nc-editor-live-preview { order: 0; min-height: max(56vh, 620px); }
       .nc-editor-preview-card { width: min(72vw, 360px); }
     }
 
@@ -4542,6 +4634,7 @@ function CategoryTemplatesPage({
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [previewSessionKey, setPreviewSessionKey] = useState("");
   const [previewStartsEditing, setPreviewStartsEditing] = useState(false);
+  const [previewEditorTab, setPreviewEditorTab] = useState("text");
 
   const [internalUser, setInternalUser] = useState(null);
   const activeUser = externalUser !== undefined ? externalUser : internalUser;
@@ -4842,11 +4935,30 @@ function CategoryTemplatesPage({
     setTimeout(() => setToastMessage(""), 5000);
   };
 
+  const handleOpenAddAssetStudio = () => {
+    const sourceTemplate =
+      templates.find((item) => item.category === category) || templates[0];
+    if (!sourceTemplate) return;
+    const draftId = `${category}-draft-${Date.now()}`;
+    setPreviewTemplate({
+      ...sourceTemplate,
+      id: draftId,
+      title: "My Custom Invitation",
+      isBuiltIn: true,
+      isCustomAssetDraft: true,
+      rightsConfirmed: false,
+    });
+    setPreviewSessionKey(draftId);
+    setPreviewStartsEditing(true);
+    setPreviewEditorTab("asset");
+  };
+
   const handleSaveCustomizedDesign = async (
     sourceTemplate,
     customizedFields,
   ) => {
     const isNewCustomCopy = Boolean(sourceTemplate?.isBuiltIn);
+    const isCustomAssetDraft = Boolean(sourceTemplate?.isCustomAssetDraft);
     const targetId = isNewCustomCopy
       ? `${sourceTemplate.category}-custom-${Date.now()}`
       : sourceTemplate.id;
@@ -4856,9 +4968,12 @@ function CategoryTemplatesPage({
       ...customizedFields,
       id: targetId,
       isBuiltIn: false,
-      title: isNewCustomCopy
-        ? `${sourceTemplate.title} (Custom)`
-        : sourceTemplate.title,
+      isCustomAssetDraft: false,
+      title: isCustomAssetDraft
+        ? customizedFields.title || sourceTemplate.title
+        : isNewCustomCopy
+          ? `${sourceTemplate.title} (Custom)`
+          : sourceTemplate.title,
       editionLabel: isNewCustomCopy
         ? "Customized Studio Edition"
         : sourceTemplate.editionLabel || "Custom Static Asset",
@@ -4988,13 +5103,7 @@ function CategoryTemplatesPage({
 
               <button
                 type="button"
-                onClick={() => {
-                  if (!activeUser || !getAuthToken()) {
-                    handleRequireLogin(null, () => setAddModalOpen(true));
-                    return;
-                  }
-                  setAddModalOpen(true);
-                }}
+                onClick={handleOpenAddAssetStudio}
                 className="btn rounded-pill px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm nc-btn-pine"
               >
                 <Plus size={15} style={{ color: "#C5A059" }} />
@@ -5068,6 +5177,7 @@ function CategoryTemplatesPage({
           key={previewSessionKey || previewTemplate.id}
           template={previewTemplate}
           initialEditorOpen={previewStartsEditing}
+          initialEditorTab={previewEditorTab}
           categoryHeading={currentCategoryMeta.heading}
           user={activeUser}
           isPurchased={purchasedIds.includes(previewTemplate.id)}
@@ -5077,6 +5187,7 @@ function CategoryTemplatesPage({
           onClose={() => {
             setPreviewTemplate(null);
             setPreviewStartsEditing(false);
+            setPreviewEditorTab("text");
           }}
         />
       )}
@@ -5125,6 +5236,37 @@ export function WeddingPage(props) {
 
 export function BabyShowerPage(props) {
   return <CategoryTemplatesPage category="baby" {...props} />;
+}
+
+export function CustomAssetStudio({ onClose }) {
+  const [template] = useState(() => {
+    const starter =
+      INITIAL_INVITATION_TEMPLATES.find((item) => item.category === "holiday") ||
+      INITIAL_INVITATION_TEMPLATES[0];
+    return {
+      ...starter,
+      id: `local-upload-${Date.now()}`,
+      title: "My Custom Invitation",
+      isBuiltIn: false,
+      isCustomAssetDraft: false,
+      price: 0,
+    };
+  });
+
+  return (
+    <FullInteractivePreviewModal
+      key={template.id}
+      template={template}
+      categoryHeading="Custom Studio"
+      user={{ name: "Guest Designer" }}
+      isPurchased
+      initialEditorOpen
+      initialEditorTab="asset"
+      onRequireLogin={() => {}}
+      onOpenPaymentModal={() => {}}
+      onClose={onClose}
+    />
+  );
 }
 
 export function HomeInvitationExamplesRow({
