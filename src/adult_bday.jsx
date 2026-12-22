@@ -37,6 +37,7 @@ import {
   Type,
   Eye,
   Save,
+  Share2,
   Columns2,
 } from "lucide-react";
 
@@ -1652,13 +1653,12 @@ function drawWrappedCanvasText(ctx, text, centerX, centerY, maxWidthPx, lineHeig
   }
 }
 
-async function exportCompositeAssetToPng({
+async function renderCompositeAssetToBlob({
   assetUrl,
   textZones = [],
   photoSlot = null,
   customPhotoUrl = "",
   bwFilter = true,
-  filename = "noel-invitation.png",
 }) {
   const width = 1080;
   const height = 1440;
@@ -1668,7 +1668,7 @@ async function exportCompositeAssetToPng({
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) throw new Error("Could not create the invitation image.");
 
   // Base cream fill
   ctx.fillStyle = "#FFFDF9";
@@ -1765,12 +1765,20 @@ async function exportCompositeAssetToPng({
     ctx.restore();
   }
 
-  await new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (blob) triggerBlobDownload(blob, filename);
-      resolve();
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error("Could not render the invitation image."));
+      }
     }, "image/png");
   });
+}
+
+async function exportCompositeAssetToPng(options) {
+  const blob = await renderCompositeAssetToBlob(options);
+  triggerBlobDownload(blob, options.filename || "noel-invitation.png");
 }
 
 /**
@@ -2310,6 +2318,11 @@ const FullInteractivePreviewModal = ({
   const [rightsConfirmed, setRightsConfirmed] = useState(
     Boolean(template?.rightsConfirmed),
   );
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState({
+    status: "idle",
+    message: "",
+  });
   const [isExporting, setIsExporting] = useState(false);
   const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState({
@@ -2500,25 +2513,25 @@ const FullInteractivePreviewModal = ({
     if (template?.isCustomAssetDraft && !rightsConfirmed) {
       setSaveFeedback({
         status: "error",
-        message: "Confirm that you own or have permission to use this artwork before publishing.",
+        message: "Confirm that you own or have permission to use this artwork before saving.",
       });
       return;
     }
     if (template?.isCustomAssetDraft && !customTitle.trim()) {
       setSaveFeedback({
         status: "error",
-        message: "Add a title for this invitation before publishing.",
+        message: "Add a title for this invitation before saving.",
       });
       return;
     }
     if (template?.isCustomAssetDraft && assetUrl === template.assetUrl) {
       setSaveFeedback({
         status: "error",
-        message: "Upload your artwork before publishing this static asset.",
+        message: "Upload your artwork before saving this static asset.",
       });
       return;
     }
-    if (!user) {
+    if (!user && !getAuthToken()) {
       onRequireLogin(null, () => handleSaveCustomization());
       return;
     }
@@ -2543,7 +2556,9 @@ const FullInteractivePreviewModal = ({
       setSaveFeedback({
         status: "saved",
         message: template?.isCustomAssetDraft
-          ? `Published "${saved?.title || customTitle}" to your grid!`
+          ? saved?.status === "pending"
+            ? `Saved "${saved?.title || customTitle}" to My Designs. It will appear in the gallery after review.`
+            : `Saved "${saved?.title || customTitle}" to your designs!`
           : template?.isBuiltIn
             ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
             : "Changes saved to your grid & MongoDB!",
@@ -2561,13 +2576,80 @@ const FullInteractivePreviewModal = ({
     }
   };
 
+  const handleShareInvitation = async () => {
+    setIsSharing(true);
+    setShareFeedback({ status: "idle", message: "" });
+    const slug = String(customTitle || template?.title || "noel-invitation")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    try {
+      const blob = await renderCompositeAssetToBlob({
+        assetUrl,
+        textZones: zones,
+        photoSlot: template?.photoSlot || null,
+        customPhotoUrl,
+        bwFilter,
+      });
+      const file = new File([blob], `${slug || "noel-invitation"}.png`, {
+        type: "image/png",
+      });
+
+      if (
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          title: customTitle || template?.title || "Invitation",
+          text: "Created with Noel & Co.",
+          files: [file],
+        });
+        setShareFeedback({
+          status: "success",
+          message: "Invitation image is ready to share.",
+        });
+      } else {
+        triggerBlobDownload(file, `${slug || "noel-invitation"}.png`);
+        setShareFeedback({
+          status: "success",
+          message: "Sharing isn't available here, so the PNG was downloaded for you to attach.",
+        });
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        setShareFeedback({
+          status: "error",
+          message: error?.message || "Could not prepare the invitation to share.",
+        });
+      }
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   const handleLocalFileAsDataUrl = (file, callback) => {
     if (!file) return;
+    if (file.size > 2_800_000) {
+      setSaveFeedback({
+        status: "error",
+        message: "Choose an image smaller than 2.8 MB to save it to My Designs.",
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         callback(reader.result);
+        setSaveFeedback({ status: "idle", message: "" });
       }
+    };
+    reader.onerror = () => {
+      setSaveFeedback({
+        status: "error",
+        message: "Could not read the selected image. Please try another file.",
+      });
     };
     reader.readAsDataURL(file);
   };
@@ -2736,12 +2818,27 @@ const FullInteractivePreviewModal = ({
                     ? "Saving..."
                     : template?.isBuiltIn
                       ? template?.isCustomAssetDraft
-                        ? "Publish to Grid"
+                        ? "Save to My Designs"
                         : "Save Copy"
                       : "Save Changes"}
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleShareInvitation}
+              disabled={isSharing || isExporting}
+              className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 nc-topbar-back-btn"
+              style={{
+                backgroundColor: "#FFFDF9",
+                borderColor: "#C5A059",
+                color: "#1C1917",
+              }}
+            >
+              <Share2 size={14} style={{ color: "#1B3B2B" }} />
+              <span>{isSharing ? "Preparing..." : "Share PNG"}</span>
+            </button>
 
             {/* Gated Download PNG Button */}
             <button
@@ -2876,7 +2973,7 @@ const FullInteractivePreviewModal = ({
                         {saveFeedback.status === "saving"
                           ? "Saving..."
                           : template?.isCustomAssetDraft
-                            ? "Publish to Grid"
+                            ? "Save to My Designs"
                             : template?.isBuiltIn
                             ? "Save as My Design"
                             : "Save to MongoDB"}
@@ -2895,6 +2992,19 @@ const FullInteractivePreviewModal = ({
                   }`}
                 >
                   {saveFeedback.message}
+                </div>
+              )}
+
+              {shareFeedback.message && (
+                <div
+                  className={`alert py-2 px-3 small mb-3 ${
+                    shareFeedback.status === "error"
+                      ? "alert-danger"
+                      : "alert-success"
+                  }`}
+                  role="status"
+                >
+                  {shareFeedback.message}
                 </div>
               )}
 
@@ -5238,17 +5348,23 @@ export function BabyShowerPage(props) {
   return <CategoryTemplatesPage category="baby" {...props} />;
 }
 
-export function CustomAssetStudio({ onClose }) {
-  const [template] = useState(() => {
+export function CustomAssetStudio({
+  user,
+  onRequireLogin,
+  onSaveTemplateDesign,
+  onClose,
+}) {
+  const [template, setTemplate] = useState(() => {
     const starter =
       INITIAL_INVITATION_TEMPLATES.find((item) => item.category === "holiday") ||
       INITIAL_INVITATION_TEMPLATES[0];
     return {
       ...starter,
-      id: `local-upload-${Date.now()}`,
+      id: `holiday-custom-${Date.now()}`,
       title: "My Custom Invitation",
-      isBuiltIn: false,
-      isCustomAssetDraft: false,
+      isBuiltIn: true,
+      isCustomAssetDraft: true,
+      rightsConfirmed: false,
       price: 0,
     };
   });
@@ -5258,12 +5374,21 @@ export function CustomAssetStudio({ onClose }) {
       key={template.id}
       template={template}
       categoryHeading="Custom Studio"
-      user={{ name: "Guest Designer" }}
+      user={user}
       isPurchased
       initialEditorOpen
       initialEditorTab="asset"
-      onRequireLogin={() => {}}
+      onRequireLogin={onRequireLogin}
       onOpenPaymentModal={() => {}}
+      onSaveTemplateDesign={
+        onSaveTemplateDesign
+          ? async (sourceTemplate, fields) => {
+              const saved = await onSaveTemplateDesign(sourceTemplate, fields);
+              setTemplate(saved);
+              return saved;
+            }
+          : undefined
+      }
       onClose={onClose}
     />
   );

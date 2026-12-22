@@ -19,6 +19,7 @@ import {
   logoutUserSession,
   registerUser,
   requestOtpCode,
+  saveInvitationDesign,
   setAuthToken,
   verifyOtpCode,
 } from "./designApi.js";
@@ -296,7 +297,7 @@ const STUDIO_SHOWCASE_VIDEOS = [
   {
     id: "moving-template",
     // step: "02",
-    title: "Moving Template Reveal",
+    title: "Template Reveal",
     subtitle: "Interactive 3D envelope motion brings every invitation to life.",
     src: movingTemplateVideo,
   },
@@ -1025,6 +1026,41 @@ export default function App() {
     ? getSavedUserPurchases(user.email || user.phone)
     : [];
   void purchaseRefreshTick;
+
+  const handleSaveCustomStudioDesign = async (template, fields) => {
+    const slotId = template.id;
+    const saved = await saveInvitationDesign(slotId, {
+      slotId,
+      category: template.category || "holiday",
+      slotNumber: template.slotNumber || "",
+      isBuiltIn: false,
+      price: Number(template.price ?? 0),
+      title: fields.title || template.title,
+      editionLabel: "Custom Static Asset",
+      description: "Custom invitation created in Noel & Co. Studio.",
+      tags: ["Custom Asset", "1080×1440 PNG"],
+      defaultEnvelopeId: fields.defaultEnvelopeId || "pine",
+      defaultSealText: fields.defaultSealText || "N&C",
+      assetUrl: fields.assetUrl || "",
+      originalAssetUrl: "",
+      rightsConfirmed: Boolean(fields.rightsConfirmed),
+      textZones: fields.textZones || [],
+      photoSlot: fields.photoSlot || null,
+      themeColor: template.themeColor || "#1B3B2B",
+      accentColor: template.accentColor || "#C5A059",
+      sealColor: template.sealColor || "#8B2635",
+      videoSrc: "",
+    });
+    setCatalogRefreshTick((tick) => tick + 1);
+    return {
+      ...template,
+      ...fields,
+      ...saved,
+      id: saved.slotId || slotId,
+      isBuiltIn: false,
+      isCustomAssetDraft: false,
+    };
+  };
 
   const CategoryPage = openedCategory
     ? DEDICATED_CATEGORY_PAGES[openedCategory]
@@ -3974,7 +4010,18 @@ export default function App() {
       )}
 
       {customStudioOpen && (
-        <CustomAssetStudio onClose={() => setCustomStudioOpen(false)} />
+        <CustomAssetStudio
+          user={user}
+          onRequireLogin={(template, resumeAction) => {
+            setPendingCheckoutAction({
+              template,
+              openPaymentModal: resumeAction,
+            });
+            setLoginModalOpen(true);
+          }}
+          onSaveTemplateDesign={handleSaveCustomStudioDesign}
+          onClose={() => setCustomStudioOpen(false)}
+        />
       )}
 
       {/* COMPANY, CONTACT, CAREERS & LEGAL MODAL */}
