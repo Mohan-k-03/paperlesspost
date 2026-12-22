@@ -1473,6 +1473,16 @@ export default function App() {
           transition: all 0.24s ease;
         }
 
+        .noel-hero-rect-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 12px 28px rgba(35, 20, 14, 0.18);
+        }
+
+        .noel-hero-rect-card:focus-visible {
+          outline: 3px solid #E6C77E;
+          outline-offset: 3px;
+        }
+
         .noel-hero-rect-card.active {
           background: linear-gradient(145deg, #8B1E24 0%, #5C1216 100%);
           color: #FFFFFF;
@@ -1480,11 +1490,60 @@ export default function App() {
         }
 
         .noel-hero-rect-card.upload-card {
+          width: 205px;
+          min-height: 132px;
           border-style: dashed;
           border-width: 2px;
-          border-color: var(--noel-gold);
-          background: rgba(35, 20, 14, 0.82);
+          border-color: rgba(230, 199, 126, 0.88);
+          background: linear-gradient(145deg, rgba(53, 34, 24, 0.96), rgba(27, 24, 20, 0.94));
           color: var(--noel-ivory);
+          box-shadow: 0 10px 26px rgba(20, 12, 9, 0.2), inset 0 0 24px rgba(200, 155, 60, 0.07);
+        }
+
+        .noel-hero-rect-card.upload-card:hover,
+        .noel-hero-rect-card.upload-card:focus-visible {
+          border-color: #F0D799;
+          background: linear-gradient(145deg, rgba(70, 43, 28, 0.98), rgba(35, 20, 14, 0.98));
+          box-shadow: 0 16px 34px rgba(20, 12, 9, 0.3), inset 0 0 28px rgba(200, 155, 60, 0.12);
+        }
+
+        .noel-hero-rect-card.upload-card.active {
+          background: linear-gradient(145deg, #4b3324 0%, #23140E 100%);
+          color: var(--noel-ivory);
+          border-color: #F0D799;
+        }
+
+        .noel-hero-rect-card.upload-card > div:first-child > i {
+          display: grid;
+          width: 34px;
+          height: 34px;
+          place-items: center;
+          border: 1px solid rgba(230, 199, 126, 0.35);
+          border-radius: 50%;
+          background: rgba(200, 155, 60, 0.13);
+        }
+
+        .noel-upload-card-cta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.5rem;
+          margin-top: 0.65rem;
+          padding-top: 0.55rem;
+          border-top: 1px solid rgba(230, 199, 126, 0.2);
+          color: #F0D799;
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        .noel-upload-card-cta i {
+          transition: transform 0.2s ease;
+        }
+
+        .noel-hero-rect-card.upload-card:hover .noel-upload-card-cta i {
+          transform: translateX(3px);
         }
 
         .noel-grid-card {
@@ -2230,6 +2289,12 @@ export default function App() {
                           {rect.subtitle}
                         </div>
                       </div>
+                      {rect.isUpload && (
+                        <div className="noel-upload-card-cta">
+                          <span>Choose artwork</span>
+                          <i className="bi bi-arrow-up-right" />
+                        </div>
+                      )}
                     </button>
                   );
                 })}

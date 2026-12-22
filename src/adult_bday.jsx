@@ -2294,15 +2294,16 @@ const FullInteractivePreviewModal = ({
   categoryHeading = "Invitation Templates",
   user,
   isPurchased,
+  initialEditorOpen = false,
   onRequireLogin,
   onOpenPaymentModal,
   onSaveTemplateDesign,
   onClose,
 }) => {
-  const [isEnvelopeOpen, setIsEnvelopeOpen] = useState(false);
+  const [isEnvelopeOpen, setIsEnvelopeOpen] = useState(initialEditorOpen);
   const [cardElevated, setCardElevated] = useState(false);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
-  const [showCustomizer, setShowCustomizer] = useState(false);
+  const [showCustomizer, setShowCustomizer] = useState(initialEditorOpen);
   const [editorTab, setEditorTab] = useState("text"); // "text" | "envelope" | "asset"
   const [isExporting, setIsExporting] = useState(false);
   const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
@@ -2587,6 +2588,13 @@ const FullInteractivePreviewModal = ({
     setTilt({ rotateX: -y * 8, rotateY: x * 10 });
   };
 
+  const handlePreviewMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rotateX: -y * 5, rotateY: x * 7 });
+  };
+
   return (
     <div
       ref={scrollContainerRef}
@@ -2731,11 +2739,30 @@ const FullInteractivePreviewModal = ({
             </button>
           </div>
         </div>
+      </header>
 
-        {/* 3-Tab Live Customizer Drawer (Text / Envelope / Background Asset & Photo) */}
-        {showCustomizer && (
-          <div className="container mt-3 pt-3 border-top border-secondary nc-fade-in-up">
-            <div className="card rounded-4 p-3 shadow-sm bg-white text-dark">
+      {/* Full-screen customizer with a live print-card preview */}
+      {showCustomizer && (
+        <div className="nc-editor-workspace nc-fade-in-up">
+          <header className="nc-editor-workspace-header">
+            <div>
+              <span className="nc-micro-label text-uppercase">Noel &amp; Co. Studio</span>
+              <h2 className="nc-font-serif mb-0">{template?.title}</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCustomizer(false)}
+              className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 nc-editor-close"
+            >
+              <X size={15} />
+              <span>Close editor</span>
+            </button>
+          </header>
+          <div className="nc-editor-workspace-body">
+            <section
+              className="container mt-3 pt-3 card rounded-4 p-3 shadow-sm bg-white text-dark nc-editor-controls"
+              aria-label="Invitation editing options"
+            >
               {/* Editor Tabs */}
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
                 <div className="d-flex flex-wrap gap-2">
@@ -3218,11 +3245,47 @@ const FullInteractivePreviewModal = ({
                   )}
                 </div>
               )}
-            </div>
+            </section>
+            <aside className="nc-editor-live-preview" aria-label="Live invitation preview">
+              <div className="nc-editor-preview-heading">
+                <div>
+                  <span className="nc-micro-label">LIVE PREVIEW</span>
+                  <p className="small mb-0">Your edits appear on the card instantly.</p>
+                </div>
+                <span className="nc-editor-live-indicator"><i /> Live</span>
+              </div>
+              <div className="nc-editor-preview-stage">
+                <div
+                  className="nc-editor-preview-card"
+                  onMouseMove={handlePreviewMouseMove}
+                  onMouseLeave={() => setTilt({ rotateX: 0, rotateY: 0 })}
+                  style={{
+                    transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
+                  }}
+                >
+                  <LayeredAssetCard
+                    assetUrl={assetUrl}
+                    textZones={zones}
+                    photoSlot={template?.photoSlot}
+                    customPhotoUrl={customPhotoUrl}
+                    bwFilter={bwFilter}
+                    showWatermark={!isPurchased}
+                    activeZoneId={activeZoneId}
+                    onSelectZone={(zoneId) => {
+                      setEditorTab("text");
+                      setActiveZoneId(zoneId);
+                    }}
+                  />
+                </div>
+              </div>
+              <p className="nc-editor-preview-caption mb-0">
+                <Sparkles size={14} />
+                Print-ready artwork · 1080 × 1440 px
+              </p>
+            </aside>
           </div>
-
-        )}
-      </header>
+        </div>
+      )}
 
       {/* STAGE 0: LIVING 3D INBOX ENVELOPE & EXPANDING ASSET CARD */}
       <section className="position-relative w-100 d-flex flex-column align-items-center justify-content-between pt-4 pb-5 px-3 nc-stage-hero nc-z-2">
@@ -4315,6 +4378,21 @@ const NoelScopedStyles = () => (
     .nc-sticky-topbar { z-index: 1040; backdrop-filter: blur(8px); }
     .nc-topbar-back-btn { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
     .nc-colorway-dot { width: 18px; height: 18px; border: none; }
+    .nc-editor-workspace { position: fixed; inset: 0; z-index: 1060; display: flex; flex-direction: column; overflow: hidden; background: #f7f3ec; color: #1c1917; }
+    .nc-editor-workspace-header { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem clamp(1rem, 3vw, 2.5rem); background: rgba(255, 253, 249, 0.96); border-bottom: 1px solid rgba(197, 160, 89, 0.35); box-shadow: 0 8px 26px rgba(35, 20, 14, 0.06); }
+    .nc-editor-workspace-header h2 { font-size: clamp(1.2rem, 2.2vw, 1.7rem); }
+    .nc-editor-close { color: #1c1917; background: #fffdf9; border: 1px solid rgba(197, 160, 89, 0.65); }
+    .nc-editor-close:hover { color: #fffdf9; background: #1b3b2b; }
+    .nc-editor-workspace-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); flex: 1; min-height: 0; }
+    .nc-editor-controls { width: 100%; max-width: none; min-width: 0; margin: 0; padding: 1.5rem clamp(0.75rem, 2vw, 1.75rem) 2rem; overflow-y: auto; overscroll-behavior: contain; border: 0; border-right: 1px solid rgba(197, 160, 89, 0.28); border-radius: 0; background-color: #fff; }
+    .nc-editor-live-preview { display: flex; flex-direction: column; min-width: 0; padding: clamp(1rem, 3vw, 2.5rem); background: radial-gradient(ellipse at 50% 40%, #fffdf9 0%, #efe6d8 72%, #e8dece 100%); }
+    .nc-editor-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .nc-editor-live-indicator { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.65rem; border: 1px solid rgba(27, 59, 43, 0.2); border-radius: 999px; color: #1b3b2b; background: #fffdf9; font-size: 0.72rem; font-weight: 700; }
+    .nc-editor-live-indicator i { width: 7px; height: 7px; border-radius: 50%; background: #37805a; animation: ncPulse 1.8s infinite; }
+    .nc-editor-preview-stage { display: grid; flex: 1; place-items: center; min-height: 0; padding: 1.5rem 0; perspective: 1200px; }
+    .nc-editor-preview-card { width: min(100%, 430px); aspect-ratio: 3 / 4; overflow: hidden; border: 8px solid rgba(255, 253, 249, 0.92); border-radius: 12px; box-shadow: 0 28px 65px rgba(35, 20, 14, 0.2), 0 3px 12px rgba(35, 20, 14, 0.08); transform-style: preserve-3d; transition: transform 180ms ease-out, box-shadow 250ms ease; }
+    .nc-editor-preview-card:hover { box-shadow: 0 36px 75px rgba(35, 20, 14, 0.24), 0 4px 14px rgba(35, 20, 14, 0.1); }
+    .nc-editor-preview-caption { display: flex; justify-content: center; align-items: center; gap: 0.45rem; color: #665748; font-size: 0.75rem; }
     .nc-stage-hero { min-height: 88vh; }
     .nc-delivery-pill { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; }
     .nc-hero-stage-box { max-width: 540px; }
@@ -4347,6 +4425,22 @@ const NoelScopedStyles = () => (
     .nc-swatch-btn { background-color: rgba(255, 253, 249, 0.85); border: 1px solid rgba(197, 160, 89, 0.45); }
     .nc-swatch-selected { background-color: #FFFDF9; border-color: #1B3B2B; box-shadow: 0 2px 8px rgba(27, 59, 43, 0.15); }
     .nc-input-ivory { background-color: #FFFDF9; border-color: rgba(197, 160, 89, 0.65); color: #1C1917; }
+
+    @media (max-width: 900px) {
+      .nc-editor-workspace { overflow-y: auto; }
+      .nc-editor-workspace-header { position: sticky; top: 0; z-index: 1; }
+      .nc-editor-workspace-body { display: flex; flex-direction: column; overflow: visible; }
+      .nc-editor-controls { order: 1; overflow: visible; border-right: 0; }
+      .nc-editor-live-preview { order: 0; min-height: 56vh; }
+      .nc-editor-preview-card { width: min(72vw, 360px); }
+    }
+
+    @media (max-width: 520px) {
+      .nc-editor-workspace-header { min-height: 68px; padding: 0.7rem 0.8rem; }
+      .nc-editor-close { padding: 0.4rem 0.65rem !important; font-size: 0.68rem; }
+      .nc-editor-live-preview { min-height: 48vh; padding: 1rem; }
+      .nc-editor-preview-card { width: min(76vw, 290px); border-width: 5px; }
+    }
 
     @keyframes ncEnvelopeFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-7px); } }
     @keyframes ncFadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -4447,6 +4541,7 @@ function CategoryTemplatesPage({
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [previewSessionKey, setPreviewSessionKey] = useState("");
+  const [previewStartsEditing, setPreviewStartsEditing] = useState(false);
 
   const [internalUser, setInternalUser] = useState(null);
   const activeUser = externalUser !== undefined ? externalUser : internalUser;
@@ -4741,6 +4836,9 @@ function CategoryTemplatesPage({
         ? `Submitted "${savedTemplate.title}" for Admin review! Track status in your Profile.`
         : `Saved "${savedTemplate.title}" to online database!`,
     );
+    setPreviewTemplate(savedTemplate);
+    setPreviewSessionKey(`${savedTemplate.id}-new-${Date.now()}`);
+    setPreviewStartsEditing(true);
     setTimeout(() => setToastMessage(""), 5000);
   };
 
@@ -4938,6 +5036,7 @@ function CategoryTemplatesPage({
                 onOpenInteractive={(tpl) => {
                   setPreviewTemplate(tpl);
                   setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
+                  setPreviewStartsEditing(false);
                 }}
                 onQuickDownloadClick={handleQuickDownloadFromGrid}
                 onDeleteCustomCard={handleDeleteCustomCard}
@@ -4968,13 +5067,17 @@ function CategoryTemplatesPage({
         <FullInteractivePreviewModal
           key={previewSessionKey || previewTemplate.id}
           template={previewTemplate}
+          initialEditorOpen={previewStartsEditing}
           categoryHeading={currentCategoryMeta.heading}
           user={activeUser}
           isPurchased={purchasedIds.includes(previewTemplate.id)}
           onRequireLogin={handleRequireLogin}
           onOpenPaymentModal={handleOpenPaymentModal}
           onSaveTemplateDesign={handleSaveCustomizedDesign}
-          onClose={() => setPreviewTemplate(null)}
+          onClose={() => {
+            setPreviewTemplate(null);
+            setPreviewStartsEditing(false);
+          }}
         />
       )}
 
