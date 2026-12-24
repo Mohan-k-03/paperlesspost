@@ -3204,7 +3204,17 @@ const FullInteractivePreviewModal = ({
                   <div className="d-flex gap-2">
                     <label className="btn btn-sm rounded-2 nc-btn-outline-pine mb-0">
                       <Upload size={12} className="me-1" />
-                      {wedPhotoUrl ? "Change Photo" : "Upload Photo"}
+                      {wedPhotoUrl ? "Change Photo" : "
+                      
+                      
+                      
+                      
+                      
+                      
+                      
+                      
+                      
+                       Photo"}
                       <input
                         type="file"
                         accept="image/*"

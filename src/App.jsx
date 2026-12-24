@@ -2237,6 +2237,15 @@ export default function App() {
                     onClick={() => scrollHeroSlider("left")}
                     className="btn btn-sm rounded-circle"
                     style={{
+
+
+
+
+
+
+
+
+                      
                       width: "34px",
                       height: "34px",
                       backgroundColor: "rgba(250, 246, 240, 0.16)",

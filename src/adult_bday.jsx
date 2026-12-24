@@ -2318,6 +2318,15 @@ const FullInteractivePreviewModal = ({
   const [rightsConfirmed, setRightsConfirmed] = useState(
     Boolean(template?.rightsConfirmed),
   );
+
+
+
+
+
+
+
+
+  
   const [isSharing, setIsSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState({
     status: "idle",

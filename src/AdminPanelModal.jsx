@@ -397,7 +397,20 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                               <option value="admin">Admin</option>
                             </select>
                           </td>
-                          <td className="small">{u.uploadCount ?? 0}</td>
+                          <td className="small">{u.
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          
+                          Count ?? 0}</td>
                           <td className="small">{u.purchaseCount ?? 0}</td>
                           <td>
                             <button
