@@ -1625,7 +1625,14 @@ function triggerBlobDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-function drawWrappedCanvasText(ctx, text, centerX, centerY, maxWidthPx, lineHeightPx) {
+function drawWrappedCanvasText(
+  ctx,
+  text,
+  centerX,
+  centerY,
+  maxWidthPx,
+  lineHeightPx,
+) {
   const rawLines = String(text || "").split("\n");
   const wrappedLines = [];
 
@@ -1745,10 +1752,9 @@ async function renderCompositeAssetToBlob({
     if (!rawText.trim()) continue;
 
     const scaledPx = Math.round((zone.fontSize || 18) * scaleFactor);
-    const canvasFont = String(zone.canvasFont || `${scaledPx}px Georgia, serif`).replace(
-      /(\d+(?:\.\d+)?)px/,
-      `${scaledPx}px`,
-    );
+    const canvasFont = String(
+      zone.canvasFont || `${scaledPx}px Georgia, serif`,
+    ).replace(/(\d+(?:\.\d+)?)px/, `${scaledPx}px`);
 
     ctx.save();
     ctx.font = canvasFont;
@@ -1877,7 +1883,9 @@ const LayeredAssetCard = ({
               }
             }}
             className={`position-absolute ${
-              typeof onSelectZone === "function" ? "nc-pointer" : "nc-no-pointer"
+              typeof onSelectZone === "function"
+                ? "nc-pointer"
+                : "nc-no-pointer"
             }`}
             style={{
               left: `${zone.x}%`,
@@ -2159,7 +2167,6 @@ const LiveEnvelopeGridPreview = ({
               </span>
             </div>
           </div>
-
         </div>
 
         <span
@@ -2229,7 +2236,6 @@ const LiveInvitationGridCard = ({
               )}
             </div>
           </div>
-
 
           <h3 className="nc-font-serif fs-4 fw-semibold text-dark mb-2 lh-sm">
             {template.title}
@@ -2319,14 +2325,6 @@ const FullInteractivePreviewModal = ({
     Boolean(template?.rightsConfirmed),
   );
 
-
-
-
-
-
-
-
-  
   const [isSharing, setIsSharing] = useState(false);
   const [shareFeedback, setShareFeedback] = useState({
     status: "idle",
@@ -2390,7 +2388,9 @@ const FullInteractivePreviewModal = ({
   const getMatchedFontPresetId = (zone) => {
     const fam = String(zone?.fontFamily || "").toLowerCase();
     const match = FONT_DESIGN_PRESETS.find((preset) =>
-      fam.includes(preset.fontFamily.split(",")[0].replace(/'/g, "").toLowerCase()),
+      fam.includes(
+        preset.fontFamily.split(",")[0].replace(/'/g, "").toLowerCase(),
+      ),
     );
     return match ? match.id : "cormorant";
   };
@@ -2522,7 +2522,8 @@ const FullInteractivePreviewModal = ({
     if (template?.isCustomAssetDraft && !rightsConfirmed) {
       setSaveFeedback({
         status: "error",
-        message: "Confirm that you own or have permission to use this artwork before saving.",
+        message:
+          "Confirm that you own or have permission to use this artwork before saving.",
       });
       return;
     }
@@ -2547,7 +2548,9 @@ const FullInteractivePreviewModal = ({
     setSaveFeedback({ status: "saving", message: "" });
     try {
       const saved = await onSaveTemplateDesign(template, {
-        title: template?.isCustomAssetDraft ? customTitle.trim() : template?.title,
+        title: template?.isCustomAssetDraft
+          ? customTitle.trim()
+          : template?.title,
         textZones: zones,
         defaultEnvelopeId: envelopeId,
         defaultSealText: sealText.trim() || "N&C",
@@ -2572,10 +2575,7 @@ const FullInteractivePreviewModal = ({
             ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
             : "Changes saved to your grid & MongoDB!",
       });
-      setTimeout(
-        () => setSaveFeedback({ status: "idle", message: "" }),
-        4500,
-      );
+      setTimeout(() => setSaveFeedback({ status: "idle", message: "" }), 4500);
     } catch (error) {
       setSaveFeedback({
         status: "error",
@@ -2623,14 +2623,16 @@ const FullInteractivePreviewModal = ({
         triggerBlobDownload(file, `${slug || "noel-invitation"}.png`);
         setShareFeedback({
           status: "success",
-          message: "Sharing isn't available here, so the PNG was downloaded for you to attach.",
+          message:
+            "Sharing isn't available here, so the PNG was downloaded for you to attach.",
         });
       }
     } catch (error) {
       if (error?.name !== "AbortError") {
         setShareFeedback({
           status: "error",
-          message: error?.message || "Could not prepare the invitation to share.",
+          message:
+            error?.message || "Could not prepare the invitation to share.",
         });
       }
     } finally {
@@ -2643,7 +2645,8 @@ const FullInteractivePreviewModal = ({
     if (file.size > 2_800_000) {
       setSaveFeedback({
         status: "error",
-        message: "Choose an image smaller than 2.8 MB to save it to My Designs.",
+        message:
+          "Choose an image smaller than 2.8 MB to save it to My Designs.",
       });
       return;
     }
@@ -2891,7 +2894,9 @@ const FullInteractivePreviewModal = ({
         <div className="nc-editor-workspace nc-fade-in-up">
           <header className="nc-editor-workspace-header">
             <div>
-              <span className="nc-micro-label text-uppercase">Noel &amp; Co. Studio</span>
+              <span className="nc-micro-label text-uppercase">
+                Noel &amp; Co. Studio
+              </span>
               {template?.isCustomAssetDraft ? (
                 <input
                   type="text"
@@ -2926,7 +2931,9 @@ const FullInteractivePreviewModal = ({
                     type="button"
                     onClick={() => setEditorTab("text")}
                     className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 ${
-                      editorTab === "text" ? "nc-btn-pine" : "nc-btn-outline-gold"
+                      editorTab === "text"
+                        ? "nc-btn-pine"
+                        : "nc-btn-outline-gold"
                     }`}
                   >
                     <Type size={13} />
@@ -2984,8 +2991,8 @@ const FullInteractivePreviewModal = ({
                           : template?.isCustomAssetDraft
                             ? "Save to My Designs"
                             : template?.isBuiltIn
-                            ? "Save as My Design"
-                            : "Save to MongoDB"}
+                              ? "Save as My Design"
+                              : "Save to MongoDB"}
                       </span>
                     </button>
                   )}
@@ -3083,7 +3090,9 @@ const FullInteractivePreviewModal = ({
                             className="p-2 rounded-3 border h-100"
                             style={{
                               backgroundColor:
-                                activeZoneId === zone.id ? "#FFFDF7" : "#FAF7F2",
+                                activeZoneId === zone.id
+                                  ? "#FFFDF7"
+                                  : "#FAF7F2",
                               borderColor:
                                 activeZoneId === zone.id
                                   ? "#C5A059"
@@ -3204,7 +3213,10 @@ const FullInteractivePreviewModal = ({
                                       )
                                     }
                                     className="form-control form-control-sm px-1 py-0"
-                                    style={{ width: "52px", fontSize: "0.74rem" }}
+                                    style={{
+                                      width: "52px",
+                                      fontSize: "0.74rem",
+                                    }}
                                   />
                                 </label>
 
@@ -3229,7 +3241,10 @@ const FullInteractivePreviewModal = ({
                                       )
                                     }
                                     className="form-control form-control-sm px-1 py-0"
-                                    style={{ width: "50px", fontSize: "0.74rem" }}
+                                    style={{
+                                      width: "50px",
+                                      fontSize: "0.74rem",
+                                    }}
                                   />
                                 </label>
 
@@ -3254,7 +3269,10 @@ const FullInteractivePreviewModal = ({
                                       )
                                     }
                                     className="form-control form-control-sm px-1 py-0"
-                                    style={{ width: "50px", fontSize: "0.74rem" }}
+                                    style={{
+                                      width: "50px",
+                                      fontSize: "0.74rem",
+                                    }}
                                   />
                                 </label>
 
@@ -3377,7 +3395,8 @@ const FullInteractivePreviewModal = ({
                         type="url"
                         aria-label="Paste artwork image URL"
                         value={
-                          assetUrl === template.assetUrl || assetUrl.startsWith("data:")
+                          assetUrl === template.assetUrl ||
+                          assetUrl.startsWith("data:")
                             ? ""
                             : assetUrl
                         }
@@ -3413,7 +3432,8 @@ const FullInteractivePreviewModal = ({
                           htmlFor="custom-asset-rights-confirmation"
                           className="form-check-label small"
                         >
-                          I created this artwork or have permission to publish it.
+                          I created this artwork or have permission to publish
+                          it.
                         </label>
                       </div>
                     </div>
@@ -3456,13 +3476,20 @@ const FullInteractivePreviewModal = ({
                 </div>
               )}
             </section>
-            <aside className="nc-editor-live-preview" aria-label="Live invitation preview">
+            <aside
+              className="nc-editor-live-preview"
+              aria-label="Live invitation preview"
+            >
               <div className="nc-editor-preview-heading">
                 <div>
                   <span className="nc-micro-label">LIVE PREVIEW</span>
-                  <p className="small mb-0">Your edits appear on the card instantly.</p>
+                  <p className="small mb-0">
+                    Your edits appear on the card instantly.
+                  </p>
                 </div>
-                <span className="nc-editor-live-indicator"><i /> Live</span>
+                <span className="nc-editor-live-indicator">
+                  <i /> Live
+                </span>
               </div>
               <div className="nc-editor-preview-stage">
                 <div
@@ -3870,7 +3897,9 @@ const FullInteractivePreviewModal = ({
                   if (!reason || !reason.trim()) return;
                   try {
                     await reportDesign(template.id, reason.trim());
-                    window.alert("Thank you. Report submitted for Admin review.");
+                    window.alert(
+                      "Thank you. Report submitted for Admin review.",
+                    );
                   } catch (err) {
                     window.alert(
                       err?.message || "Please sign in to report a design.",
@@ -3968,7 +3997,8 @@ const DemoPaymentModal = ({
             1080 &times; 1440 px Composite PNG &bull; Unlimited Re-downloads
           </div>
           <div className="small mt-2 pt-2 border-top text-muted">
-            Licensed to: <strong>{user.name}</strong> ({user.email || user.phone})
+            Licensed to: <strong>{user.name}</strong> (
+            {user.email || user.phone})
           </div>
         </div>
 
@@ -4060,7 +4090,9 @@ const AddAssetTemplateModal = ({
   const [originalAssetUrl, setOriginalAssetUrl] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(true);
   const [headlineText, setHeadlineText] = useState("You're Invited!");
-  const [dateTimeText, setDateTimeText] = useState("Saturday, Dec 20 • 7:00 PM");
+  const [dateTimeText, setDateTimeText] = useState(
+    "Saturday, Dec 20 • 7:00 PM",
+  );
   const [venueText, setVenueText] = useState("THE CONSERVATORY");
   const [textColor, setTextColor] = useState("#1C1917");
   const [errorMsg, setErrorMsg] = useState("");
@@ -4122,8 +4154,8 @@ const AddAssetTemplateModal = ({
           : category === "wedding"
             ? buildWeddingStaticAsset({})
             : category === "baby"
-              ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl
-                || buildKidsStaticAsset({})
+              ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl ||
+                buildKidsStaticAsset({})
               : buildHolidayStaticAsset({});
 
     setErrorMsg("");
@@ -4258,7 +4290,6 @@ const AddAssetTemplateModal = ({
             </div>
           </div>
 
-
           <div className="mb-3">
             <label className="form-label nc-micro-label text-dark">
               Template Name *
@@ -4301,7 +4332,6 @@ const AddAssetTemplateModal = ({
             </div>
           </div>
 
-
           <div className="row g-2 mb-3">
             <div className="col-8">
               <label className="form-label nc-micro-label text-dark">
@@ -4332,7 +4362,6 @@ const AddAssetTemplateModal = ({
               />
             </div>
           </div>
-
 
           <div className="row g-2 mb-3">
             <div className="col-9">
@@ -4400,7 +4429,8 @@ const AddAssetTemplateModal = ({
               htmlFor="creator-rights-check"
               className="form-check-label small text-dark"
             >
-              I confirm I created or own the rights to this artwork (new submissions are reviewed by Admin before public listing).
+              I confirm I created or own the rights to this artwork (new
+              submissions are reviewed by Admin before public listing).
             </label>
           </div>
 
@@ -4416,7 +4446,11 @@ const AddAssetTemplateModal = ({
             >
               Cancel
             </button>
-            <button type="submit" disabled={isSaving} className="btn nc-btn-pine">
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="btn nc-btn-pine"
+            >
               {isSaving ? "Saving..." : "Publish to Grid"}
             </button>
           </div>
@@ -4677,14 +4711,17 @@ function mapTemplateToApiPayload(template) {
     title: template.title,
     editionLabel: template.editionLabel || "Custom Static Asset",
     description: template.description || "",
-    tags: Array.isArray(template.tags) && template.tags.length > 0
-      ? template.tags
-      : ["Custom Asset"],
+    tags:
+      Array.isArray(template.tags) && template.tags.length > 0
+        ? template.tags
+        : ["Custom Asset"],
     defaultEnvelopeId: template.defaultEnvelopeId || "pine",
     defaultSealText: template.defaultSealText || "N&C",
     assetUrl: template.assetUrl || "",
     originalAssetUrl: template.originalAssetUrl || "",
-    rightsConfirmed: Boolean(template.rightsConfirmed ?? template.isBuiltIn ?? true),
+    rightsConfirmed: Boolean(
+      template.rightsConfirmed ?? template.isBuiltIn ?? true,
+    ),
     textZones: Array.isArray(template.textZones) ? template.textZones : [],
     photoSlot: template.photoSlot || null,
     themeColor: template.themeColor || "#1B3B2B",
@@ -4703,8 +4740,8 @@ function mapServerDesignToTemplate(record, index = 0) {
         : record.category === "wedding"
           ? buildWeddingStaticAsset({})
           : record.category === "baby"
-            ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl
-              || buildKidsStaticAsset({})
+            ? BABY_SHOWER_INVITATION_TEMPLATES[0]?.assetUrl ||
+              buildKidsStaticAsset({})
             : buildHolidayStaticAsset({});
 
   return {
@@ -4826,7 +4863,9 @@ function CategoryTemplatesPage({
           if (Array.isArray(mine)) {
             const approvedIds = new Set(savedDesigns.map((d) => d.slotId));
             ownSubmissions = mine
-              .filter((d) => !approvedIds.has(d.slotId) && !builtInIds.has(d.slotId))
+              .filter(
+                (d) => !approvedIds.has(d.slotId) && !builtInIds.has(d.slotId),
+              )
               .map((record, idx) =>
                 mapServerDesignToTemplate(
                   record,
@@ -4845,7 +4884,8 @@ function CategoryTemplatesPage({
     loadDesignsFromApi().catch((error) => {
       if (error?.name === "AbortError") return;
       setToastMessage(
-        error?.message || "Could not load templates from API; showing local defaults.",
+        error?.message ||
+          "Could not load templates from API; showing local defaults.",
       );
       setTimeout(() => setToastMessage(""), 4500);
     });
@@ -5230,7 +5270,6 @@ function CategoryTemplatesPage({
               </button>
             </div>
           </div>
-
         </div>
       </header>
 
@@ -5365,8 +5404,9 @@ export function CustomAssetStudio({
 }) {
   const [template, setTemplate] = useState(() => {
     const starter =
-      INITIAL_INVITATION_TEMPLATES.find((item) => item.category === "holiday") ||
-      INITIAL_INVITATION_TEMPLATES[0];
+      INITIAL_INVITATION_TEMPLATES.find(
+        (item) => item.category === "holiday",
+      ) || INITIAL_INVITATION_TEMPLATES[0];
     return {
       ...starter,
       id: `holiday-custom-${Date.now()}`,
@@ -5436,7 +5476,9 @@ export function HomeInvitationExamplesRow({
             mapServerDesignToTemplate(record, idx),
           ]),
         );
-        const builtInIds = new Set(INITIAL_INVITATION_TEMPLATES.map((t) => t.id));
+        const builtInIds = new Set(
+          INITIAL_INVITATION_TEMPLATES.map((t) => t.id),
+        );
         const merged = INITIAL_INVITATION_TEMPLATES.map(
           (item) => serverById.get(item.id) || item,
         );
@@ -5714,7 +5756,12 @@ export function HomeInvitationExamplesRow({
                   color: "#23140E",
                 }}
               >
-                <span style={{ display: "inline-block", transform: "rotate(180deg)" }}>
+                <span
+                  style={{
+                    display: "inline-block",
+                    transform: "rotate(180deg)",
+                  }}
+                >
                   <ArrowLeft size={14} />
                 </span>
               </button>
@@ -5752,8 +5799,8 @@ export function HomeInvitationExamplesRow({
             type="button"
             onClick={() => {
               const target =
-                categoryFilterMap.find((c) => c.id === selectedCat)?.navTarget ||
-                "Holiday";
+                categoryFilterMap.find((c) => c.id === selectedCat)
+                  ?.navTarget || "Holiday";
               onBrowseCategory(target);
             }}
             className="btn btn-sm rounded-pill px-3 fw-semibold"

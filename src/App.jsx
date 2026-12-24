@@ -273,7 +273,6 @@ const COLLECTION_CATALOG = {
 };
 
 const STUDIO_SHOWCASE_VIDEOS = [
-  
   // {
   //   id: "how-to-do",
   //   step: "01",
@@ -287,7 +286,8 @@ const STUDIO_SHOWCASE_VIDEOS = [
     title: "Browse Card Suites",
     subtitle: "Explore curated invitation designs across every occasion.",
     src: customizeVideo2,
-  },{
+  },
+  {
     id: "customize",
     // step: "02",
     title: "Customize Your Invitation",
@@ -308,7 +308,6 @@ const STUDIO_SHOWCASE_VIDEOS = [
   //   subtitle: "Interactive 3D envelope motion brings every invitation to life.",
   //   src: movingTemplateVideo2,
   // },
-  
 ];
 
 const CANDLELIT_POSTER_URI = `data:image/svg+xml;utf8,${encodeURIComponent(`
@@ -465,7 +464,9 @@ function CategoryInvitationPage({ category, collection, onBack }) {
                     letterSpacing: "0.18em",
                   }}
                 >
-                  {isGreetingCard ? "A note from Noel & Co." : "You are invited"}
+                  {isGreetingCard
+                    ? "A note from Noel & Co."
+                    : "You are invited"}
                 </span>
                 <h2
                   className="fw-bold mb-3"
@@ -875,7 +876,9 @@ export default function App() {
     e.preventDefault();
     setLoginError("");
     if (!loginForm.phone.trim()) {
-      setLoginError("Mobile number is required to complete your Google sign-up.");
+      setLoginError(
+        "Mobile number is required to complete your Google sign-up.",
+      );
       return;
     }
     setAuthBusy(true);
@@ -1827,9 +1830,7 @@ export default function App() {
                 aria-expanded={searchOpen}
                 className={`noel-search-trigger ${searchOpen ? "active" : ""}`}
               >
-                <i
-                  className={`bi ${searchOpen ? "bi-x-lg" : "bi-search"}`}
-                />
+                <i className={`bi ${searchOpen ? "bi-x-lg" : "bi-search"}`} />
                 <span className="d-none d-md-inline">
                   {searchOpen ? "Close" : "Search suites"}
                 </span>
@@ -1874,9 +1875,7 @@ export default function App() {
                 />
                 <span className="noel-brand-text">
                   <span className="noel-brand-main">NOEL &amp; CO.</span>
-                  <span className="noel-brand-sub">
-                    ✦ Stationery Atelier ✦
-                  </span>
+                  <span className="noel-brand-sub">✦ Stationery Atelier ✦</span>
                 </span>
               </a>
             </div>
@@ -1982,9 +1981,7 @@ export default function App() {
                   className={`noel-desktop-nav-link ${isActive ? "active" : ""}`}
                 >
                   <span>{item.label}</span>
-                  {item.isNew && (
-                    <span className="noel-nav-new-pill">New</span>
-                  )}
+                  {item.isNew && <span className="noel-nav-new-pill">New</span>}
                 </button>
               );
             })}
@@ -2237,15 +2234,6 @@ export default function App() {
                     onClick={() => scrollHeroSlider("left")}
                     className="btn btn-sm rounded-circle"
                     style={{
-
-
-
-
-
-
-
-
-                      
                       width: "34px",
                       height: "34px",
                       backgroundColor: "rgba(250, 246, 240, 0.16)",
@@ -2316,7 +2304,10 @@ export default function App() {
                       </div>
 
                       <div className="mt-2">
-                        <div className="fw-bold" style={{ fontSize: "0.96rem" }}>
+                        <div
+                          className="fw-bold"
+                          style={{ fontSize: "0.96rem" }}
+                        >
                           {rect.title}
                         </div>
                         <div style={{ fontSize: "0.73rem", opacity: 0.85 }}>
@@ -2464,12 +2455,15 @@ export default function App() {
                         Upload Your Own Artwork
                       </h3>
                       <p className="text-muted mb-3">
-                        "Upload an image, customize your card text and envelope, and preview every change live."
+                        "Upload an image, customize your card text and envelope,
+                        and preview every change live."
                       </p>
                     </div>
 
                     <div className="pt-3 border-top d-flex justify-content-between align-items-center">
-                      <span className="small text-muted">PNG, JPG &amp; SVG</span>
+                      <span className="small text-muted">
+                        PNG, JPG &amp; SVG
+                      </span>
                       <button
                         type="button"
                         onClick={() => setCustomStudioOpen(true)}
@@ -2798,7 +2792,8 @@ export default function App() {
                 >
                   <i className="bi bi-person-circle" />
                   <span>
-                    Profile &amp; Unlocked ({user ? userUnlockedList.length : 0})
+                    Profile &amp; Unlocked ({user ? userUnlockedList.length : 0}
+                    )
                   </span>
                 </button>
                 <button
@@ -2836,8 +2831,8 @@ export default function App() {
 
           <div className="noel-footer-bottom pt-3 d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
             <span>
-              &copy; {new Date().getFullYear()} Noel &amp; Co. Stationery Atelier.
-              All rights reserved.
+              &copy; {new Date().getFullYear()} Noel &amp; Co. Stationery
+              Atelier. All rights reserved.
             </span>
             <div className="d-flex flex-wrap align-items-center gap-3">
               <button
@@ -2974,7 +2969,10 @@ export default function App() {
                   <div className="noel-glass-auth-inner">
                     <div className="d-flex justify-content-between align-items-start mb-3">
                       <div>
-                        <h3 className="fw-bold mb-1" style={{ fontSize: "1.8rem" }}>
+                        <h3
+                          className="fw-bold mb-1"
+                          style={{ fontSize: "1.8rem" }}
+                        >
                           {authMode === "register"
                             ? "Create account"
                             : authMode === "otp"
@@ -3009,7 +3007,10 @@ export default function App() {
                           border: "1px solid rgba(230, 199, 126, 0.3)",
                         }}
                       >
-                        <i className="bi bi-x-lg" style={{ fontSize: "0.75rem" }} />
+                        <i
+                          className="bi bi-x-lg"
+                          style={{ fontSize: "0.75rem" }}
+                        />
                       </button>
                     </div>
 
@@ -3169,7 +3170,9 @@ export default function App() {
                           </label>
                           <div className="d-flex gap-2">
                             <input
-                              type={otpForm.channel === "email" ? "email" : "tel"}
+                              type={
+                                otpForm.channel === "email" ? "email" : "tel"
+                              }
                               value={otpForm.identifier}
                               onChange={(e) =>
                                 setOtpForm({
@@ -3210,7 +3213,8 @@ export default function App() {
                               border: "1px solid rgba(34, 197, 94, 0.45)",
                             }}
                           >
-                            Code sent to <strong>{otpSentInfo.identifier}</strong>
+                            Code sent to{" "}
+                            <strong>{otpSentInfo.identifier}</strong>
                           </div>
                         )}
 
@@ -3229,7 +3233,9 @@ export default function App() {
                             onChange={(e) =>
                               setOtpForm({
                                 ...otpForm,
-                                otp: e.target.value.replace(/\D/g, "").slice(0, 6),
+                                otp: e.target.value
+                                  .replace(/\D/g, "")
+                                  .slice(0, 6),
                               })
                             }
                             placeholder="• • • • • •"
@@ -3296,7 +3302,9 @@ export default function App() {
                           </div>
                         )}
 
-                        <div className={authMode === "register" ? "mb-2" : "mb-3"}>
+                        <div
+                          className={authMode === "register" ? "mb-2" : "mb-3"}
+                        >
                           <label
                             className="form-label small mb-1"
                             style={{ color: "rgba(250,246,240,0.88)" }}
@@ -3533,7 +3541,12 @@ export default function App() {
                               }}
                               className="btn w-100 noel-glass-icon-btn"
                             >
-                              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                              <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                              >
                                 <path
                                   fill="#4285F4"
                                   d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -3569,13 +3582,20 @@ export default function App() {
                                     );
                                     return;
                                   }
-                                  window.location.href = getGoogleOAuthStartUrl({
-                                    wantsCreator: false,
-                                  });
+                                  window.location.href = getGoogleOAuthStartUrl(
+                                    {
+                                      wantsCreator: false,
+                                    },
+                                  );
                                 }}
                                 className="btn w-100 noel-glass-icon-btn"
                               >
-                                <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+                                <svg
+                                  width="17"
+                                  height="17"
+                                  viewBox="0 0 24 24"
+                                  aria-hidden="true"
+                                >
                                   <path
                                     fill="#4285F4"
                                     d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -3785,7 +3805,9 @@ export default function App() {
                               {user.email || user.phone}
                             </div>
                             {user.email && user.phone && (
-                              <div className="small text-muted">{user.phone}</div>
+                              <div className="small text-muted">
+                                {user.phone}
+                              </div>
                             )}
                             <div className="d-flex flex-wrap gap-1 mt-1">
                               <span
@@ -3832,7 +3854,10 @@ export default function App() {
                           >
                             Become a Creator / Contributor
                           </h6>
-                          <form onSubmit={handleApplyCreator} className="d-flex flex-column gap-2">
+                          <form
+                            onSubmit={handleApplyCreator}
+                            className="d-flex flex-column gap-2"
+                          >
                             <input
                               type="text"
                               placeholder="Studio Name *"
@@ -4069,7 +4094,8 @@ export default function App() {
                       {infoModalTab === "contact" && "Contact Our Studio"}
                       {infoModalTab === "careers" && "Careers at the Atelier"}
                       {infoModalTab === "press" && "Artists & Press"}
-                      {infoModalTab === "faq" && "Help & Frequently Asked Questions"}
+                      {infoModalTab === "faq" &&
+                        "Help & Frequently Asked Questions"}
                       {infoModalTab === "privacy" && "Privacy Policy"}
                       {infoModalTab === "terms" && "Terms of Service"}
                     </h5>
@@ -4099,8 +4125,7 @@ export default function App() {
                       style={{
                         backgroundColor:
                           infoModalTab === tab.id ? "#23140E" : "#FAF6F0",
-                        color:
-                          infoModalTab === tab.id ? "#FAF6F0" : "#23140E",
+                        color: infoModalTab === tab.id ? "#FAF6F0" : "#23140E",
                         border: "1px solid rgba(200, 155, 60, 0.45)",
                         fontSize: "0.78rem",
                         fontWeight: 600,
@@ -4119,9 +4144,9 @@ export default function App() {
                         with the speed of modern digital design.
                       </p>
                       <p className="text-muted">
-                        Noel &amp; Co. pairs bespoke 1080×1440 stationery artwork
-                        with interactive 3D envelope reveals, custom wax seals,
-                        and live typography editing. Every suite—from New
+                        Noel &amp; Co. pairs bespoke 1080×1440 stationery
+                        artwork with interactive 3D envelope reveals, custom wax
+                        seals, and live typography editing. Every suite—from New
                         Year&apos;s Eve foil cards to milestone birthdays and
                         cameo wedding invitations—can be customized in seconds
                         and exported cleanly as high-resolution PNG files.
@@ -4133,7 +4158,8 @@ export default function App() {
                               3D Envelope Reveals
                             </div>
                             <div className="small text-muted">
-                              Interactive liners, wax seals, and cardstock tones.
+                              Interactive liners, wax seals, and cardstock
+                              tones.
                             </div>
                           </div>
                         </div>
@@ -4187,9 +4213,7 @@ export default function App() {
                       <div className="col-md-7">
                         {contactSubmitted ? (
                           <div className="alert alert-success mb-0">
-                            <h6 className="fw-bold mb-1">
-                              Message Received
-                            </h6>
+                            <h6 className="fw-bold mb-1">Message Received</h6>
                             <p className="small mb-2">
                               Thank you, {contactForm.name || "friend"}! Our
                               stationery concierge will reply to{" "}
@@ -4365,7 +4389,9 @@ export default function App() {
                         calligraphers, and printmakers to launch limited-edition
                         invitation suites with transparent royalty sharing.
                       </p>
-                      <h6 className="fw-bold mt-3">Press &amp; Editorial Kit</h6>
+                      <h6 className="fw-bold mt-3">
+                        Press &amp; Editorial Kit
+                      </h6>
                       <p className="text-muted mb-0">
                         For feature interviews, high-resolution suite previews,
                         or brand partnerships, reach our editorial desk at{" "}
@@ -4381,10 +4407,11 @@ export default function App() {
                           How do I upload my own design?
                         </div>
                         <div className="small text-muted">
-                          Open any invitation category (like Holiday &amp; NYE or
-                          Wedding), click <strong>Add Static Asset</strong>,
+                          Open any invitation category (like Holiday &amp; NYE
+                          or Wedding), click <strong>Add Static Asset</strong>,
                           upload your image or paste a URL, customize the
-                          overlay text, and click <strong>Publish to Grid</strong>.
+                          overlay text, and click{" "}
+                          <strong>Publish to Grid</strong>.
                         </div>
                       </div>
                       <div className="p-3 bg-white rounded-3 border">
@@ -4401,8 +4428,8 @@ export default function App() {
                           How do I persist designs online?
                         </div>
                         <div className="small text-muted">
-                          Connect your MongoDB Atlas URI in <code>.env</code> and
-                          run the API server so custom designs and unlocked
+                          Connect your MongoDB Atlas URI in <code>.env</code>{" "}
+                          and run the API server so custom designs and unlocked
                           templates sync automatically.
                         </div>
                       </div>
@@ -4434,8 +4461,8 @@ export default function App() {
                       </p>
                       <p className="mb-0">
                         Custom uploaded illustrations remain the intellectual
-                        property of their respective creators. Commercial
-                        resale of template artwork is prohibited.
+                        property of their respective creators. Commercial resale
+                        of template artwork is prohibited.
                       </p>
                     </div>
                   )}

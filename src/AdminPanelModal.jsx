@@ -9,7 +9,12 @@ import {
   updateAdminUser,
 } from "./designApi.js";
 
-export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdated }) {
+export default function AdminPanelModal({
+  isOpen,
+  user,
+  onClose,
+  onDesignsUpdated,
+}) {
   const [activeTab, setActiveTab] = useState("moderation");
   const [overview, setOverview] = useState(null);
   const [designs, setDesigns] = useState([]);
@@ -196,12 +201,18 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                   ].map((stat) => (
                     <div key={stat.label} className="col-6 col-md-4 col-lg-2">
                       <div className="p-2 rounded-3 bg-white border text-center">
-                        <div className="fw-bold fs-5" style={{ color: "#8B1E24" }}>
+                        <div
+                          className="fw-bold fs-5"
+                          style={{ color: "#8B1E24" }}
+                        >
                           {stat.value}
                         </div>
                         <div
                           className="text-muted text-uppercase"
-                          style={{ fontSize: "0.62rem", letterSpacing: "0.08em" }}
+                          style={{
+                            fontSize: "0.62rem",
+                            letterSpacing: "0.08em",
+                          }}
                         >
                           {stat.label}
                         </div>
@@ -215,13 +226,17 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                 <div className="alert alert-danger py-2 small">{errorMsg}</div>
               )}
               {actionMsg && (
-                <div className="alert alert-success py-2 small">{actionMsg}</div>
+                <div className="alert alert-success py-2 small">
+                  {actionMsg}
+                </div>
               )}
 
               {activeTab === "moderation" && (
                 <div>
                   <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                    <span className="small fw-semibold text-muted">Filter:</span>
+                    <span className="small fw-semibold text-muted">
+                      Filter:
+                    </span>
                     {["pending", "approved", "rejected", ""].map((st) => (
                       <button
                         key={st || "all"}
@@ -294,12 +309,15 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                                   Creator:{" "}
                                   <strong>
                                     {item.ownerName || "Atelier"} (
-                                    {item.ownerEmail || "atelier@noelandco.com"})
+                                    {item.ownerEmail || "atelier@noelandco.com"}
+                                    )
                                   </strong>
                                 </div>
                                 <div className="small text-muted">
                                   Price: ₹{item.price ?? 149} • Rights:{" "}
-                                  {item.rightsConfirmed ? "Confirmed" : "Unverified"}
+                                  {item.rightsConfirmed
+                                    ? "Confirmed"
+                                    : "Unverified"}
                                 </div>
                                 {item.evaluation?.warnings?.length > 0 && (
                                   <div className="small text-warning mt-1">
@@ -374,7 +392,10 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                           <td>
                             <div className="fw-semibold small">{u.name}</div>
                             {u.studioName && (
-                              <div className="text-muted" style={{ fontSize: "0.72rem" }}>
+                              <div
+                                className="text-muted"
+                                style={{ fontSize: "0.72rem" }}
+                              >
                                 {u.studioName}
                               </div>
                             )}
@@ -397,20 +418,7 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                               <option value="admin">Admin</option>
                             </select>
                           </td>
-                          <td className="small">{u.
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          
-                          Count ?? 0}</td>
+                          <td className="small">{u.Count ?? 0}</td>
                           <td className="small">{u.purchaseCount ?? 0}</td>
                           <td>
                             <button
@@ -469,7 +477,10 @@ export default function AdminPanelModal({ isOpen, user, onClose, onDesignsUpdate
                             </span>
                           </div>
                           <div className="small fw-semibold">{rep.reason}</div>
-                          <div className="text-muted" style={{ fontSize: "0.74rem" }}>
+                          <div
+                            className="text-muted"
+                            style={{ fontSize: "0.74rem" }}
+                          >
                             Reported by {rep.reporterName} ({rep.reporterEmail})
                           </div>
                         </div>
