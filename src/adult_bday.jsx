@@ -1621,10 +1621,11 @@ function triggerBlobDownload(blob, filename) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function drawWrappedCanvasText(
@@ -2678,32 +2679,46 @@ const FullInteractivePreviewModal = ({
 
   const triggerExactPngDownload = useCallback(async () => {
     setIsExporting(true);
+    setShareFeedback({ status: "idle", message: "" });
     const slug = String(template?.title || "noel-invitation")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
 
-    let exportAssetUrl = assetUrl;
-    if (template?.id && getAuthToken() && assetUrl === template.assetUrl) {
-      try {
-        const originalData = await fetchOriginalDesignAsset(template.id);
-        if (originalData?.originalAssetUrl) {
-          exportAssetUrl = originalData.originalAssetUrl;
+    try {
+      let exportAssetUrl = assetUrl;
+      if (template?.id && getAuthToken() && assetUrl === template.assetUrl) {
+        try {
+          const originalData = await fetchOriginalDesignAsset(template.id);
+          if (originalData?.originalAssetUrl) {
+            exportAssetUrl = originalData.originalAssetUrl;
+          }
+        } catch {
+          // Fallback to currently loaded assetUrl if offline or local copy
         }
-      } catch {
-        // Fallback to currently loaded assetUrl if offline or local copy
       }
+
+      const filename = `${slug}.png`;
+      await exportCompositeAssetToPng({
+        assetUrl: exportAssetUrl,
+        textZones: zones,
+        photoSlot: template?.photoSlot || null,
+        customPhotoUrl,
+        bwFilter,
+        filename,
+      });
+
+      setShareFeedback({
+        status: "success",
+        message: `PNG downloaded: ${filename}`,
+      });
+    } catch (err) {
+      setShareFeedback({
+        status: "error",
+        message: err?.message || "Could not export PNG invitation.",
+      });
+    } finally {
+      setIsExporting(false);
     }
-
-    await exportCompositeAssetToPng({
-      assetUrl: exportAssetUrl,
-      textZones: zones,
-      photoSlot: template?.photoSlot || null,
-      customPhotoUrl,
-      bwFilter,
-      filename: `${slug}.png`,
-    });
-
-    setIsExporting(false);
   }, [template, assetUrl, zones, customPhotoUrl, bwFilter]);
 
   const triggerVideoDownload = useCallback(async () => {
@@ -2735,11 +2750,9 @@ const FullInteractivePreviewModal = ({
         bwFilter,
         aspect: videoAspect,
         durationSec: 6,
-        fps: 30,
+        fps: 24,
         filenameBase: slug,
-        envelopeColor:
-          ENVELOPE_PRESETS.find((p) => p.id === envelopeId)?.bodyHex ||
-          "#23140E",
+        envelopeColor: ENVELOPE_PRESETS[envelopeId]?.body || "#23140E",
         onProgress: (pct) => setVideoProgress(pct),
       });
       setShareFeedback({
@@ -3047,6 +3060,34 @@ const FullInteractivePreviewModal = ({
           </div>
         </div>
       </header>
+
+      {/* Always-visible download/share status banner */}
+      {shareFeedback.message && !showCustomizer && (
+        <div
+          role="status"
+          className="container mt-3"
+          style={{ maxWidth: "760px", zIndex: 20, position: "relative" }}
+        >
+          <div
+            className="alert py-2 px-3 small mb-0 d-flex align-items-center justify-content-between rounded-3 shadow-sm"
+            style={{
+              backgroundColor:
+                shareFeedback.status === "error" ? "#FEF2F2" : "#ECFDF5",
+              borderColor:
+                shareFeedback.status === "error" ? "#FECACA" : "#A7F3D0",
+              color: shareFeedback.status === "error" ? "#991B1B" : "#065F46",
+            }}
+          >
+            <span>{shareFeedback.message}</span>
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setShareFeedback({ status: "idle", message: "" })}
+              className="btn-close btn-sm ms-2"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Full-screen customizer with a live print-card preview */}
       {showCustomizer && (
@@ -5255,7 +5296,7 @@ function CategoryTemplatesPage({
     });
 
     setToastMessage(
-      `Unlocked "${template.title}"! Downloading your 1080×1440 PNG...`,
+      `Unlocked "${template.title}"! Preparing your download...`,
     );
     setTimeout(() => setToastMessage(""), 4500);
 

@@ -32,12 +32,12 @@ export function computeZoneAnimation(timeSec, index, totalZones = 1) {
   };
 }
 
-export function getBestSupportedVideoMime() {
+export function getSupportedVideoCandidates() {
   if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
-    return { mimeType: "", ext: "mp4", isNativeMp4: false };
+    return [{ mimeType: "", ext: "webm", isNativeMp4: false }];
   }
 
-  const candidates = [
+  const allCandidates = [
     { mimeType: "video/mp4;codecs=avc1.42E01E", ext: "mp4", isNativeMp4: true },
     { mimeType: "video/mp4;codecs=avc1", ext: "mp4", isNativeMp4: true },
     { mimeType: "video/mp4", ext: "mp4", isNativeMp4: true },
@@ -46,12 +46,15 @@ export function getBestSupportedVideoMime() {
     { mimeType: "video/webm", ext: "webm", isNativeMp4: false },
   ];
 
-  for (const candidate of candidates) {
-    if (MediaRecorder.isTypeSupported(candidate.mimeType)) {
-      return candidate;
-    }
-  }
-  return { mimeType: "", ext: "webm", isNativeMp4: false };
+  const supported = allCandidates.filter((c) =>
+    MediaRecorder.isTypeSupported(c.mimeType),
+  );
+  supported.push({ mimeType: "", ext: "webm", isNativeMp4: false });
+  return supported;
+}
+
+export function getBestSupportedVideoMime() {
+  return getSupportedVideoCandidates()[0];
 }
 
 function loadImage(src) {
@@ -61,14 +64,25 @@ function loadImage(src) {
       return;
     }
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    const isInlineOrLocalBlob =
+      src.startsWith("data:") || src.startsWith("blob:");
+    if (!isInlineOrLocalBlob) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = (err) => reject(err);
     img.src = src;
   });
 }
 
-function drawWrappedText(ctx, text, centerX, centerY, maxWidthPx, lineHeightPx) {
+function drawWrappedText(
+  ctx,
+  text,
+  centerX,
+  centerY,
+  maxWidthPx,
+  lineHeightPx,
+) {
   const rawLines = String(text || "").split("\n");
   const wrappedLines = [];
 
@@ -117,10 +131,105 @@ function triggerDownload(blob, filename) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1800);
+  // Keep URL alive long enough for Chrome/Edge download managers
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+async function recordCanvasWithCandidate({
+  canvas,
+  drawFrame,
+  candidate,
+  durationSec,
+  fps,
+  onProgress,
+}) {
+  // Prefer captureStream(0) + requestFrame() so detached offscreen canvases
+  // reliably push frames in Chrome, Edge, and Safari.
+  const baseStream = canvas.captureStream(0);
+  const videoTrack = baseStream.getVideoTracks?.()[0] || null;
+  const canRequestFrame = Boolean(
+    videoTrack && typeof videoTrack.requestFrame === "function",
+  );
+  const stream = canRequestFrame ? baseStream : canvas.captureStream(fps);
+  const activeTrack = stream.getVideoTracks?.()[0] || null;
+
+  const recorderOptions = candidate.mimeType
+    ? { mimeType: candidate.mimeType, videoBitsPerSecond: 4_000_000 }
+    : { videoBitsPerSecond: 4_000_000 };
+
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, recorderOptions);
+  } catch {
+    recorder = candidate.mimeType
+      ? new MediaRecorder(stream, { mimeType: candidate.mimeType })
+      : new MediaRecorder(stream);
+  }
+
+  const chunks = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) chunks.push(event.data);
+  };
+
+  let recorderError = null;
+  const stoppedPromise = new Promise((resolve) => {
+    recorder.onstop = () => resolve();
+    recorder.onerror = (event) => {
+      recorderError = event?.error || new Error("MediaRecorder failed.");
+      resolve();
+    };
+  });
+
+  drawFrame(0);
+  recorder.start(250);
+  if (canRequestFrame) activeTrack.requestFrame();
+
+  const totalFrames = Math.max(1, Math.round(durationSec * fps));
+  const frameIntervalMs = 1000 / fps;
+
+  for (let frame = 1; frame <= totalFrames; frame += 1) {
+    await new Promise((resolve) => setTimeout(resolve, frameIntervalMs));
+    if (recorder.state !== "recording") break;
+    drawFrame(frame / fps);
+    if (canRequestFrame && activeTrack.readyState === "live") {
+      try {
+        activeTrack.requestFrame();
+      } catch {
+        // Ignore single-frame request issues
+      }
+    }
+    if (typeof onProgress === "function") {
+      onProgress(Math.min(99, Math.round((frame / totalFrames) * 100)));
+    }
+  }
+
+  if (recorder.state === "recording") {
+    try {
+      recorder.requestData();
+    } catch {
+      // Optional flush
+    }
+    recorder.stop();
+  }
+
+  await stoppedPromise;
+  stream.getTracks().forEach((track) => track.stop());
+
+  if (recorderError) {
+    throw recorderError;
+  }
+
+  const finalMime = recorder.mimeType || candidate.mimeType || "video/webm";
+  const blob = new Blob(chunks, { type: finalMime });
+  if (!blob.size) {
+    throw new Error(`Recorded empty video with ${finalMime}.`);
+  }
+
+  return { blob, mimeType: finalMime };
 }
 
 /**
@@ -134,7 +243,7 @@ export async function exportCompositeAssetToVideo({
   bwFilter = true,
   aspect = "3:4",
   durationSec = 6,
-  fps = 30,
+  fps = 24,
   filenameBase = "noel-invitation",
   envelopeColor = "#23140E",
   onProgress,
@@ -148,7 +257,6 @@ export async function exportCompositeAssetToVideo({
   const height = preset.height;
   const isVertical = aspect === "9:16";
 
-  // Card stage rectangle (full canvas for 3:4; framed floating card for 9:16)
   const cardW = isVertical ? Math.round(width * 0.88) : width;
   const cardH = isVertical ? Math.round(cardW * (4 / 3)) : height;
   const cardX = Math.round((width - cardW) / 2);
@@ -184,7 +292,6 @@ export async function exportCompositeAssetToVideo({
     const t = Math.max(0, Math.min(durationSec, timeSec));
     const norm = durationSec > 0 ? t / durationSec : 0;
 
-    // Soft atmospheric backdrop (visible on 9:16 Reels/Status format)
     if (isVertical) {
       const grad = ctx.createLinearGradient(0, 0, width, height);
       grad.addColorStop(0, "#1A0E0A");
@@ -193,7 +300,6 @@ export async function exportCompositeAssetToVideo({
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle gilded outer frame glow
       ctx.save();
       ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
       ctx.shadowBlur = 46;
@@ -206,7 +312,6 @@ export async function exportCompositeAssetToVideo({
       ctx.fillRect(0, 0, width, height);
     }
 
-    // Clip card area for gentle Ken Burns zoom
     ctx.save();
     ctx.beginPath();
     ctx.rect(cardX, cardY, cardW, cardH);
@@ -220,7 +325,6 @@ export async function exportCompositeAssetToVideo({
       ctx.fillRect(cardX, cardY, cardW, cardH);
     }
 
-    // Subtle shimmering gold vignette pulse
     const shimmerAlpha = 0.06 + 0.04 * Math.sin(norm * Math.PI * 2);
     const vignette = ctx.createRadialGradient(
       cardX + cardW / 2,
@@ -235,7 +339,6 @@ export async function exportCompositeAssetToVideo({
     ctx.fillStyle = vignette;
     ctx.fillRect(cardX, cardY, cardW, cardH);
 
-    // Optional portrait photo slot
     if (photoSlot && photoImg) {
       const photoAlpha = easeOutCubic((t - 0.18) / 0.7);
       const slotW = (photoSlot.width / 100) * cardW;
@@ -267,7 +370,6 @@ export async function exportCompositeAssetToVideo({
       ctx.restore();
     }
 
-    // Staggered animated text zones
     visibleZones.forEach((zone, index) => {
       const rawText = zone.uppercase
         ? String(zone.value || "").toUpperCase()
@@ -302,7 +404,6 @@ export async function exportCompositeAssetToVideo({
 
     ctx.restore();
 
-    // Subtle hairline gold border on 9:16 floating card
     if (isVertical) {
       ctx.save();
       ctx.strokeStyle = "rgba(230, 199, 126, 0.55)";
@@ -317,67 +418,45 @@ export async function exportCompositeAssetToVideo({
     }
   };
 
-  // Paint initial frame before recorder starts
-  drawFrame(0);
+  // Deduplicate by mimeType and try candidates until one records non-empty video
+  const candidates = getSupportedVideoCandidates();
+  let lastError = null;
+  let recorded = null;
 
-  const support = getBestSupportedVideoMime();
-  const stream = canvas.captureStream(fps);
-  const recorderOptions = support.mimeType
-    ? { mimeType: support.mimeType, videoBitsPerSecond: 4_500_000 }
-    : { videoBitsPerSecond: 4_500_000 };
-
-  let recorder;
-  try {
-    recorder = new MediaRecorder(stream, recorderOptions);
-  } catch {
-    recorder = new MediaRecorder(stream);
+  for (const candidate of candidates) {
+    try {
+      recorded = await recordCanvasWithCandidate({
+        canvas,
+        drawFrame,
+        candidate,
+        durationSec,
+        fps,
+        onProgress,
+      });
+      break;
+    } catch (err) {
+      lastError = err;
+    }
   }
 
-  const chunks = [];
-  recorder.ondataavailable = (event) => {
-    if (event.data && event.data.size > 0) chunks.push(event.data);
-  };
+  if (!recorded) {
+    throw (
+      lastError ||
+      new Error("Could not record video in this browser. Try PNG or Chrome.")
+    );
+  }
 
-  const stoppedPromise = new Promise((resolve, reject) => {
-    recorder.onstop = () => resolve();
-    recorder.onerror = (err) => reject(err);
-  });
-
-  recorder.start(120);
-
-  const startMs = performance.now();
-  const totalMs = durationSec * 1000;
-
-  await new Promise((resolve) => {
-    const tick = (nowMs) => {
-      const elapsedMs = nowMs - startMs;
-      const elapsedSec = elapsedMs / 1000;
-      drawFrame(elapsedSec);
-      if (typeof onProgress === "function") {
-        onProgress(Math.min(99, Math.round((elapsedMs / totalMs) * 100)));
-      }
-      if (elapsedMs < totalMs) {
-        requestAnimationFrame(tick);
-      } else {
-        drawFrame(durationSec);
-        resolve();
-      }
-    };
-    requestAnimationFrame(tick);
-  });
-
-  recorder.stop();
-  await stoppedPromise;
-  stream.getTracks().forEach((track) => track.stop());
-
-  const finalMime = recorder.mimeType || support.mimeType || "video/mp4";
-  const finalExt = finalMime.includes("mp4") ? "mp4" : "webm";
-  const blob = new Blob(chunks, { type: finalMime });
+  const finalExt = recorded.mimeType.includes("mp4") ? "mp4" : "webm";
   const suffix = aspect === "9:16" ? "-reels" : "";
   const filename = `${filenameBase}${suffix}.${finalExt}`;
 
   if (typeof onProgress === "function") onProgress(100);
-  triggerDownload(blob, filename);
+  triggerDownload(recorded.blob, filename);
 
-  return { filename, mimeType: finalMime, ext: finalExt, blob };
+  return {
+    filename,
+    mimeType: recorded.mimeType,
+    ext: finalExt,
+    blob: recorded.blob,
+  };
 }
