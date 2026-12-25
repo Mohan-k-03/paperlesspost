@@ -1838,7 +1838,7 @@ const LayeredAssetCard = ({
       {/* Layer A: Static Background Image Asset */}
       <img
         src={assetUrl}
-        alt="Invitation template artwork"
+        alt="Invitation or greeting card artwork"
         className="position-absolute top-0 start-0 w-100 h-100 nc-no-pointer"
         style={{ objectFit: "cover" }}
       />
@@ -2315,6 +2315,7 @@ const FullInteractivePreviewModal = ({
   onSaveTemplateDesign,
   onClose,
 }) => {
+  const isGreetingCard = categoryHeading === "Greeting Cards";
   const [isEnvelopeOpen, setIsEnvelopeOpen] = useState(initialEditorOpen);
   const [cardElevated, setCardElevated] = useState(false);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
@@ -2571,6 +2572,10 @@ const FullInteractivePreviewModal = ({
           ? saved?.status === "pending"
             ? `Saved "${saved?.title || customTitle}" to My Designs. It will appear in the gallery after review.`
             : `Saved "${saved?.title || customTitle}" to your designs!`
+          : categoryHeading === "Greeting Cards"
+            ? saved?.status === "pending"
+              ? `Saved "${saved?.title || template?.title}" to My Designs. It will appear in the gallery after review.`
+              : `Saved "${saved?.title || template?.title}" to My Designs!`
           : template?.isBuiltIn
             ? `Saved customized copy "${saved?.title || template?.title}" to your grid & MongoDB!`
             : "Changes saved to your grid & MongoDB!",
@@ -2831,7 +2836,9 @@ const FullInteractivePreviewModal = ({
                     : template?.isBuiltIn
                       ? template?.isCustomAssetDraft
                         ? "Save to My Designs"
-                        : "Save Copy"
+                        : categoryHeading === "Greeting Cards"
+                          ? "Save to My Designs"
+                          : "Save Copy"
                       : "Save Changes"}
                 </span>
               </button>
@@ -2922,7 +2929,11 @@ const FullInteractivePreviewModal = ({
           <div className="nc-editor-workspace-body">
             <section
               className="container mt-3 pt-3 card rounded-4 p-3 shadow-sm bg-white text-dark nc-editor-controls"
-              aria-label="Invitation editing options"
+              aria-label={
+                categoryHeading === "Greeting Cards"
+                  ? "Greeting card editing options"
+                  : "Invitation editing options"
+              }
             >
               {/* Editor Tabs */}
               <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
@@ -2991,7 +3002,9 @@ const FullInteractivePreviewModal = ({
                           : template?.isCustomAssetDraft
                             ? "Save to My Designs"
                             : template?.isBuiltIn
-                              ? "Save as My Design"
+                              ? categoryHeading === "Greeting Cards"
+                                ? "Save to My Designs"
+                                : "Save as My Design"
                               : "Save to MongoDB"}
                       </span>
                     </button>
@@ -3478,7 +3491,11 @@ const FullInteractivePreviewModal = ({
             </section>
             <aside
               className="nc-editor-live-preview"
-              aria-label="Live invitation preview"
+              aria-label={
+                categoryHeading === "Greeting Cards"
+                  ? "Live greeting card preview"
+                  : "Live invitation preview"
+              }
             >
               <div className="nc-editor-preview-heading">
                 <div>
@@ -3543,7 +3560,9 @@ const FullInteractivePreviewModal = ({
           <span>
             {isEnvelopeOpen
               ? `${template.title} • Customize or Download Above`
-              : "Tap the Seal or Envelope to Open Live Invitation"}
+              : isGreetingCard
+                ? "Tap the seal or envelope to open your live greeting card"
+                : "Tap the Seal or Envelope to Open Live Invitation"}
           </span>
         </div>
 
@@ -3678,7 +3697,11 @@ const FullInteractivePreviewModal = ({
               style={{ color: env.pageText }}
             >
               <Sparkles size={14} style={{ color: env.accent }} />
-              <span>Tap seal to open invitation</span>
+              <span>
+                {isGreetingCard
+                  ? "Tap seal to open greeting card"
+                  : "Tap seal to open invitation"}
+              </span>
             </button>
           </div>
 
@@ -3922,6 +3945,30 @@ const FullInteractivePreviewModal = ({
     </div>
   );
 };
+
+export function GreetingCardEditor({
+  template,
+  user,
+  onRequireLogin,
+  onSaveTemplateDesign,
+  onClose,
+}) {
+  return (
+    <FullInteractivePreviewModal
+      key={template.id}
+      template={template}
+      categoryHeading="Greeting Cards"
+      user={user}
+      isPurchased
+      initialEditorOpen
+      initialEditorTab="text"
+      onRequireLogin={onRequireLogin}
+      onOpenPaymentModal={() => {}}
+      onSaveTemplateDesign={onSaveTemplateDesign}
+      onClose={onClose}
+    />
+  );
+}
 
 /**
  * ============================================================================

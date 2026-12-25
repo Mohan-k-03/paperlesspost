@@ -6,6 +6,7 @@ import movingTemplateVideo from "./video/moving_template.mp4";
 import mainBackGroundVideo from "./video/christmas_video.mp4";
 // import movingTemplateVideo2 from "./video/moving_template_2.mp4";
 import AdminPanelModal from "./AdminPanelModal.jsx";
+import GreetingCardsPage from "./GreetingCardsPage.jsx";
 import {
   applyAsCreator,
   completeUserPhone,
@@ -58,6 +59,7 @@ const MENU_CATEGORIES = [
       "Christmas Card",
       "Holiday Card",
       "New Year Card",
+      "Love Cards",
     ],
   },
 ];
@@ -79,6 +81,7 @@ const ALL_SEARCH_SUBHEADS = [
     group: "Greeting Cards",
     icon: "bi-champagne-glass",
   },
+  { label: "Love Cards", group: "Greeting Cards", icon: "bi-heart" },
 ];
 
 const HERO_RECTANGLES = [
@@ -270,6 +273,15 @@ const COLLECTION_CATALOG = {
     count: "54 Greeting Cards",
     accentBg: "#8B1E24",
   },
+  "Love Cards": {
+    eyebrow: "Love & Romance",
+    title: "Love & Romance Greeting Cards",
+    description:
+      "Send a little love with original heart-filled notes, starry wishes, and thoughtful cards made for someone special.",
+    paperSpec: "Folded Cotton Note • Keepsake Envelope",
+    count: "12 Greeting Cards",
+    accentBg: "#9C3D36",
+  },
 };
 
 const STUDIO_SHOWCASE_VIDEOS = [
@@ -355,14 +367,35 @@ function getSavedUserPurchases(email) {
   }
 }
 
-function CategoryInvitationPage({ category, collection, onBack }) {
+function CategoryInvitationPage({
+  category,
+  collection,
+  onBack,
+  user,
+  onRequireLogin,
+  onSaveTemplateDesign,
+}) {
   const isGreetingCard = [
     "Thanksgiving",
     "Christmas Card",
     "Holiday Card",
     "New Year Card",
     "Greeting Card",
+    "Love Cards",
   ].includes(category);
+  if (isGreetingCard) {
+    return (
+      <GreetingCardsPage
+        category={category}
+        collection={collection}
+        onBack={onBack}
+        user={user}
+        onRequireLogin={onRequireLogin}
+        onSaveTemplateDesign={onSaveTemplateDesign}
+      />
+    );
+  }
+
   const icon =
     ALL_SEARCH_SUBHEADS.find((item) => item.label === category)?.icon ||
     HERO_RECTANGLES.find((item) => item.id === category)?.icon ||
@@ -770,6 +803,7 @@ export default function App() {
         "Christmas Card",
         "Holiday Card",
         "New Year Card",
+        "Love Cards",
       ].includes(categoryName)
     ) {
       setSelectedGreetingTab(categoryName);
@@ -1055,6 +1089,40 @@ export default function App() {
       videoSrc: "",
     });
     setCatalogRefreshTick((tick) => tick + 1);
+    return {
+      ...template,
+      ...fields,
+      ...saved,
+      id: saved.slotId || slotId,
+      isBuiltIn: false,
+      isCustomAssetDraft: false,
+    };
+  };
+
+  const handleSaveGreetingCardDesign = async (template, fields) => {
+    const slotId = template.id;
+    const saved = await saveInvitationDesign(slotId, {
+      slotId,
+      category: "holiday",
+      slotNumber: "",
+      isBuiltIn: false,
+      price: 0,
+      title: fields.title || template.title,
+      editionLabel: "Greeting Card",
+      description: template.description,
+      tags: template.tags,
+      defaultEnvelopeId: fields.defaultEnvelopeId || "pine",
+      defaultSealText: fields.defaultSealText || "♥",
+      assetUrl: fields.assetUrl || template.assetUrl,
+      originalAssetUrl: "",
+      rightsConfirmed: true,
+      textZones: fields.textZones || template.textZones,
+      photoSlot: fields.photoSlot || null,
+      themeColor: template.themeColor || "#1B3B2B",
+      accentColor: template.accentColor || "#C5A059",
+      sealColor: template.sealColor || "#8B2635",
+      videoSrc: "",
+    });
     return {
       ...template,
       ...fields,
@@ -2129,6 +2197,15 @@ export default function App() {
             <CategoryInvitationPage
               category={openedCategory}
               collection={COLLECTION_CATALOG[openedCategory]}
+              user={user}
+              onRequireLogin={(template, resumeAction) => {
+                setPendingCheckoutAction({
+                  template,
+                  openPaymentModal: resumeAction,
+                });
+                setLoginModalOpen(true);
+              }}
+              onSaveTemplateDesign={handleSaveGreetingCardDesign}
               onBack={() => {
                 setOpenedCategory(null);
                 setActiveCategory("Christmas Party");
