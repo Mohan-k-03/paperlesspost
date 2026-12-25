@@ -3498,15 +3498,15 @@ const FullInteractivePreviewModal = ({
               }
             >
               <div className="nc-editor-preview-heading">
-                <div>
+                {/* <div>
                   <span className="nc-micro-label">LIVE PREVIEW</span>
                   <p className="small mb-0">
                     Your edits appear on the card instantly.
                   </p>
-                </div>
-                <span className="nc-editor-live-indicator">
+                </div> */}
+                {/* <span className="nc-editor-live-indicator">
                   <i /> Live
-                </span>
+                </span> */}
               </div>
               <div className="nc-editor-preview-stage">
                 <div
@@ -3532,10 +3532,10 @@ const FullInteractivePreviewModal = ({
                   />
                 </div>
               </div>
-              <p className="nc-editor-preview-caption mb-0">
+              {/* <p className="nc-editor-preview-caption mb-0">
                 <Sparkles size={14} />
                 Print-ready artwork · 1080 × 1440 px
-              </p>
+              </p> */}
             </aside>
           </div>
         </div>
@@ -4666,6 +4666,7 @@ const NoelScopedStyles = () => (
 
     /* Interactive Studio Modal */
     .nc-interactive-modal { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1050; overflow: auto; transition: background-color 0.5s ease, color 0.5s ease; }
+    .nc-sticky-topbar > .container { width: 100%; max-width: none; }
     .nc-sticky-topbar { z-index: 1040; backdrop-filter: blur(8px); }
     .nc-topbar-back-btn { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
     .nc-colorway-dot { width: 18px; height: 18px; border: none; }

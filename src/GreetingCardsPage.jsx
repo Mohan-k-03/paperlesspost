@@ -706,7 +706,9 @@ export default function GreetingCardsPage({
   };
 
   return (
-    <main className="greeting-page">
+    <>
+      {!editingTemplate && (
+        <main className="greeting-page">
       <style>{`
         .greeting-page { min-height: 100vh; padding: 18px 24px 64px; background: #fff; color: #24211f; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
         .greeting-page * { box-sizing: border-box; }
@@ -897,6 +899,9 @@ export default function GreetingCardsPage({
         </div>
       )}
 
+        </main>
+      )}
+
       {editingTemplate && (
         <GreetingCardEditor
           template={editingTemplate}
@@ -906,6 +911,6 @@ export default function GreetingCardsPage({
           onClose={() => setEditingTemplate(null)}
         />
       )}
-    </main>
+    </>
   );
 }
