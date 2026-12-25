@@ -13,6 +13,7 @@ import {
 } from "./designApi.js";
 import { NEW_YEAR_INVITATION_TEMPLATES } from "./newYearDesigns.js";
 import { BABY_SHOWER_INVITATION_TEMPLATES } from "./babyShowerDesigns.js";
+import { exportCompositeAssetToVideo } from "./videoExporter.js";
 import {
   Sparkles,
   Check,
@@ -39,6 +40,7 @@ import {
   Save,
   Share2,
   Columns2,
+  Film,
 } from "lucide-react";
 
 const FONT_DESIGN_PRESETS = [
@@ -2332,6 +2334,9 @@ const FullInteractivePreviewModal = ({
     message: "",
   });
   const [isExporting, setIsExporting] = useState(false);
+  const [downloadFormat, setDownloadFormat] = useState("png"); // "png" | "mp4"
+  const [videoAspect, setVideoAspect] = useState("3:4"); // "3:4" | "9:16"
+  const [videoProgress, setVideoProgress] = useState(0);
   const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState({
     status: "idle", // "idle" | "saving" | "saved" | "error"
@@ -2701,16 +2706,80 @@ const FullInteractivePreviewModal = ({
     setIsExporting(false);
   }, [template, assetUrl, zones, customPhotoUrl, bwFilter]);
 
+  const triggerVideoDownload = useCallback(async () => {
+    setIsExporting(true);
+    setVideoProgress(0);
+    setShareFeedback({ status: "idle", message: "" });
+    const slug = String(template?.title || "noel-invitation")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-");
+
+    let exportAssetUrl = assetUrl;
+    if (template?.id && getAuthToken() && assetUrl === template.assetUrl) {
+      try {
+        const originalData = await fetchOriginalDesignAsset(template.id);
+        if (originalData?.originalAssetUrl) {
+          exportAssetUrl = originalData.originalAssetUrl;
+        }
+      } catch {
+        // Fallback to currently loaded assetUrl if offline or local copy
+      }
+    }
+
+    try {
+      const result = await exportCompositeAssetToVideo({
+        assetUrl: exportAssetUrl,
+        textZones: zones,
+        photoSlot: template?.photoSlot || null,
+        customPhotoUrl,
+        bwFilter,
+        aspect: videoAspect,
+        durationSec: 6,
+        fps: 30,
+        filenameBase: slug,
+        envelopeColor:
+          ENVELOPE_PRESETS.find((p) => p.id === envelopeId)?.bodyHex ||
+          "#23140E",
+        onProgress: (pct) => setVideoProgress(pct),
+      });
+      setShareFeedback({
+        status: "success",
+        message:
+          result.ext === "mp4"
+            ? `Video downloaded: ${result.filename}`
+            : `Video downloaded as ${result.filename} (your browser recorded WebM instead of MP4).`,
+      });
+    } catch (err) {
+      setShareFeedback({
+        status: "error",
+        message: err?.message || "Could not export video invitation.",
+      });
+    } finally {
+      setIsExporting(false);
+      setVideoProgress(0);
+    }
+  }, [
+    template,
+    assetUrl,
+    zones,
+    customPhotoUrl,
+    bwFilter,
+    videoAspect,
+    envelopeId,
+  ]);
+
   const handleDownloadClick = () => {
+    const selectedAction =
+      downloadFormat === "mp4" ? triggerVideoDownload : triggerExactPngDownload;
     if (!user) {
-      onRequireLogin(template, triggerExactPngDownload);
+      onRequireLogin(template, selectedAction);
       return;
     }
     if (!isPurchased && price > 0) {
-      onOpenPaymentModal(template, triggerExactPngDownload);
+      onOpenPaymentModal(template, selectedAction);
       return;
     }
-    triggerExactPngDownload();
+    selectedAction();
   };
 
   const handleMouseMove = (e) => {
@@ -2859,7 +2928,82 @@ const FullInteractivePreviewModal = ({
               <span>{isSharing ? "Preparing..." : "Share PNG"}</span>
             </button>
 
-            {/* Gated Download PNG Button */}
+            {/* Live Download Format Chooser: PNG or Animated MP4 */}
+            <div
+              className="d-inline-flex align-items-center rounded-pill p-1"
+              role="group"
+              aria-label="Choose download format"
+              style={{
+                backgroundColor: "#FAF7F2",
+                border: "1px solid #C5A059",
+              }}
+            >
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => setDownloadFormat("png")}
+                className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-2 py-1 border-0"
+                style={{
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  backgroundColor:
+                    downloadFormat === "png" ? "#1B3B2B" : "transparent",
+                  color: downloadFormat === "png" ? "#FAF7F2" : "#1C1917",
+                }}
+              >
+                <ImageIcon size={12} />
+                <span>PNG</span>
+              </button>
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => setDownloadFormat("mp4")}
+                className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-2 py-1 border-0"
+                style={{
+                  fontSize: "0.72rem",
+                  fontWeight: 700,
+                  backgroundColor:
+                    downloadFormat === "mp4" ? "#8B2635" : "transparent",
+                  color: downloadFormat === "mp4" ? "#FAF7F2" : "#1C1917",
+                }}
+              >
+                <Film size={12} />
+                <span>MP4</span>
+              </button>
+            </div>
+
+            {downloadFormat === "mp4" && (
+              <div
+                className="d-inline-flex align-items-center rounded-pill p-1"
+                role="group"
+                aria-label="Choose video aspect ratio"
+                style={{
+                  backgroundColor: "#FAF7F2",
+                  border: "1px solid rgba(197, 160, 89, 0.7)",
+                }}
+              >
+                {["3:4", "9:16"].map((ratio) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => setVideoAspect(ratio)}
+                    className="btn btn-sm rounded-pill px-2 py-1 border-0"
+                    style={{
+                      fontSize: "0.68rem",
+                      fontWeight: 700,
+                      backgroundColor:
+                        videoAspect === ratio ? "#23140E" : "transparent",
+                      color: videoAspect === ratio ? "#FAF7F2" : "#57534E",
+                    }}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Gated Download Button (PNG or MP4) */}
             <button
               type="button"
               onClick={handleDownloadClick}
@@ -2867,7 +3011,9 @@ const FullInteractivePreviewModal = ({
               className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 nc-topbar-back-btn"
               style={{
                 backgroundColor: isPurchased
-                  ? "#1B3B2B"
+                  ? downloadFormat === "mp4"
+                    ? "#8B2635"
+                    : "#1B3B2B"
                   : !user
                     ? "#23140E"
                     : "#8B2635",
@@ -2878,17 +3024,23 @@ const FullInteractivePreviewModal = ({
               {!user ? (
                 <Lock size={14} style={{ color: "#C5A059" }} />
               ) : isPurchased ? (
-                <Download size={14} style={{ color: "#C5A059" }} />
+                downloadFormat === "mp4" ? (
+                  <Film size={14} style={{ color: "#E6C77E" }} />
+                ) : (
+                  <Download size={14} style={{ color: "#C5A059" }} />
+                )
               ) : (
                 <CreditCard size={14} style={{ color: "#C5A059" }} />
               )}
               <span>
                 {isExporting
-                  ? "Rendering PNG..."
+                  ? downloadFormat === "mp4"
+                    ? `Rendering MP4${videoProgress > 0 ? ` ${videoProgress}%` : "..."}`
+                    : "Rendering PNG..."
                   : !user
-                    ? "Login to Download"
+                    ? `Login to Download ${downloadFormat.toUpperCase()}`
                     : isPurchased
-                      ? "Download PNG"
+                      ? `Download ${downloadFormat.toUpperCase()}`
                       : `Pay ₹${price} & Download`}
               </span>
             </button>
@@ -4041,7 +4193,7 @@ const DemoPaymentModal = ({
             </span>
           </div>
           <div className="small text-muted">
-            1080 &times; 1440 px Composite PNG &bull; Unlimited Re-downloads
+            1080 &times; 1440 px PNG &amp; Animated MP4 Video (3:4 / 9:16) &bull; Unlimited Re-downloads
           </div>
           <div className="small mt-2 pt-2 border-top text-muted">
             Licensed to: <strong>{user.name}</strong> (
@@ -4079,8 +4231,8 @@ const DemoPaymentModal = ({
         <div className="d-flex align-items-center gap-2 small text-muted mb-3">
           <ShieldCheck size={16} style={{ color: "#1B3B2B" }} />
           <span>
-            Demo mode enabled — no real money is charged. Your 1080&times;1440
-            PNG downloads automatically after payment.
+            Demo mode enabled — no real money is charged. Your chosen PNG or
+            animated MP4 downloads automatically after payment.
           </span>
         </div>
 
