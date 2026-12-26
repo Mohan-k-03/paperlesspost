@@ -13,7 +13,11 @@ import {
 } from "./designApi.js";
 import { NEW_YEAR_INVITATION_TEMPLATES } from "./newYearDesigns.js";
 import { BABY_SHOWER_INVITATION_TEMPLATES } from "./babyShowerDesigns.js";
-import { exportCompositeAssetToVideo } from "./videoExporter.js";
+import {
+  AMBIENT_EFFECTS,
+  createAmbientParticles,
+  exportCompositeAssetToVideo,
+} from "./videoExporter.js";
 import {
   Sparkles,
   Check,
@@ -41,6 +45,8 @@ import {
   Share2,
   Columns2,
   Film,
+  Snowflake,
+  Mail,
 } from "lucide-react";
 
 const FONT_DESIGN_PRESETS = [
@@ -2337,6 +2343,8 @@ const FullInteractivePreviewModal = ({
   const [isExporting, setIsExporting] = useState(false);
   const [downloadFormat, setDownloadFormat] = useState("png"); // "png" | "mp4"
   const [videoAspect, setVideoAspect] = useState("3:4"); // "3:4" | "9:16"
+  const [includeEnvelopeInVideo, setIncludeEnvelopeInVideo] = useState(true);
+  const [ambientEffect, setAmbientEffect] = useState("sparkle"); // "sparkle" | "snow" | "none"
   const [videoProgress, setVideoProgress] = useState(0);
   const [expandedLayoutZoneId, setExpandedLayoutZoneId] = useState(null);
   const [saveFeedback, setSaveFeedback] = useState({
@@ -2749,7 +2757,10 @@ const FullInteractivePreviewModal = ({
         customPhotoUrl,
         bwFilter,
         aspect: videoAspect,
-        durationSec: 6,
+        includeEnvelope: includeEnvelopeInVideo,
+        envelopePreset: ENVELOPE_PRESETS[envelopeId] || null,
+        sealText,
+        ambientEffect,
         fps: 24,
         filenameBase: slug,
         envelopeColor: ENVELOPE_PRESETS[envelopeId]?.body || "#23140E",
@@ -2778,6 +2789,9 @@ const FullInteractivePreviewModal = ({
     customPhotoUrl,
     bwFilter,
     videoAspect,
+    includeEnvelopeInVideo,
+    ambientEffect,
+    sealText,
     envelopeId,
   ]);
 
@@ -2986,35 +3000,89 @@ const FullInteractivePreviewModal = ({
             </div>
 
             {downloadFormat === "mp4" && (
-              <div
-                className="d-inline-flex align-items-center rounded-pill p-1"
-                role="group"
-                aria-label="Choose video aspect ratio"
-                style={{
-                  backgroundColor: "#FAF7F2",
-                  border: "1px solid rgba(197, 160, 89, 0.7)",
-                }}
-              >
-                {["3:4", "9:16"].map((ratio) => (
-                  <button
-                    key={ratio}
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => setVideoAspect(ratio)}
-                    className="btn btn-sm rounded-pill px-2 py-1 border-0"
-                    style={{
-                      fontSize: "0.68rem",
-                      fontWeight: 700,
-                      backgroundColor:
-                        videoAspect === ratio ? "#23140E" : "transparent",
-                      color: videoAspect === ratio ? "#FAF7F2" : "#57534E",
-                    }}
-                  >
-                    {ratio}
-                  </button>
-                ))}
-              </div>
+              <>
+                <div
+                  className="d-inline-flex align-items-center rounded-pill p-1"
+                  role="group"
+                  aria-label="Choose video aspect ratio"
+                  style={{
+                    backgroundColor: "#FAF7F2",
+                    border: "1px solid rgba(197, 160, 89, 0.7)",
+                  }}
+                >
+                  {["3:4", "9:16"].map((ratio) => (
+                    <button
+                      key={ratio}
+                      type="button"
+                      disabled={isExporting}
+                      onClick={() => setVideoAspect(ratio)}
+                      className="btn btn-sm rounded-pill px-2 py-1 border-0"
+                      style={{
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        backgroundColor:
+                          videoAspect === ratio ? "#23140E" : "transparent",
+                        color: videoAspect === ratio ? "#FAF7F2" : "#57534E",
+                      }}
+                    >
+                      {ratio}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setIncludeEnvelopeInVideo((prev) => !prev)}
+                  title="Include animated envelope opening in video"
+                  className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-2 py-1"
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 700,
+                    backgroundColor: includeEnvelopeInVideo
+                      ? "#1B3B2B"
+                      : "#FAF7F2",
+                    color: includeEnvelopeInVideo ? "#FAF7F2" : "#57534E",
+                    border: "1px solid rgba(197, 160, 89, 0.7)",
+                  }}
+                >
+                  <Mail size={12} />
+                  <span>Envelope</span>
+                </button>
+              </>
             )}
+
+            {/* Live & Video Ambient Particle Effect: Sparkle / Snow / Off */}
+            <div
+              className="d-inline-flex align-items-center rounded-pill p-1"
+              role="group"
+              aria-label="Choose sparkle or snow effect"
+              style={{
+                backgroundColor: "#FAF7F2",
+                border: "1px solid rgba(197, 160, 89, 0.7)",
+              }}
+            >
+              {AMBIENT_EFFECTS.map((ef) => (
+                <button
+                  key={ef.id}
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => setAmbientEffect(ef.id)}
+                  className="btn btn-sm rounded-pill d-inline-flex align-items-center gap-1 px-2 py-1 border-0"
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 700,
+                    backgroundColor:
+                      ambientEffect === ef.id ? "#C5A059" : "transparent",
+                    color: ambientEffect === ef.id ? "#23140E" : "#57534E",
+                  }}
+                >
+                  {ef.id === "sparkle" && <Sparkles size={11} />}
+                  {ef.id === "snow" && <Snowflake size={11} />}
+                  <span>{ef.label}</span>
+                </button>
+              ))}
+            </div>
 
             {/* Gated Download Button (PNG or MP4) */}
             <button
@@ -3735,7 +3803,51 @@ const FullInteractivePreviewModal = ({
       )}
 
       {/* STAGE 0: LIVING 3D INBOX ENVELOPE & EXPANDING ASSET CARD */}
-      <section className="position-relative w-100 d-flex flex-column align-items-center justify-content-between pt-4 pb-5 px-3 nc-stage-hero nc-z-2">
+      <section className="position-relative w-100 d-flex flex-column align-items-center justify-content-between pt-4 pb-5 px-3 nc-stage-hero nc-z-2 overflow-hidden">
+        {/* Live Sparkle / Snow ambient particle overlay */}
+        {ambientEffect !== "none" && (
+          <div
+            aria-hidden="true"
+            className="position-absolute top-0 start-0 end-0 bottom-0"
+            style={{ pointerEvents: "none", zIndex: 1, overflow: "hidden" }}
+          >
+            {createAmbientParticles(
+              ambientEffect === "snow" ? 36 : 26,
+              ambientEffect,
+            ).map((p) =>
+              ambientEffect === "snow" ? (
+                <span
+                  key={`live-snow-${p.id}`}
+                  className="nc-live-snowflake"
+                  style={{
+                    left: `${(p.x * 100).toFixed(2)}%`,
+                    width: `${Math.round(p.size + 2)}px`,
+                    height: `${Math.round(p.size + 2)}px`,
+                    opacity: p.alpha,
+                    animationDuration: `${(7 + (1 - p.speed * 4) * 5).toFixed(2)}s`,
+                    animationDelay: `${-(p.y * 9).toFixed(2)}s`,
+                  }}
+                />
+              ) : (
+                <span
+                  key={`live-sparkle-${p.id}`}
+                  className="nc-live-sparkle"
+                  style={{
+                    left: `${(p.x * 100).toFixed(2)}%`,
+                    top: `${(p.y * 100).toFixed(2)}%`,
+                    width: `${Math.round(p.size + 3)}px`,
+                    height: `${Math.round(p.size + 3)}px`,
+                    color: p.id % 3 === 0 ? "#FFFDF4" : "#E6C77E",
+                    animationDuration: `${(2.2 + (p.phase % 2.4)).toFixed(2)}s`,
+                    animationDelay: `${-(p.y * 3).toFixed(2)}s`,
+                  }}
+                >
+                  ✦
+                </span>
+              ),
+            )}
+          </div>
+        )}
         <div
           className="badge rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 border nc-delivery-pill"
           style={{
@@ -4934,6 +5046,36 @@ const NoelScopedStyles = () => (
     @keyframes ncPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
     .nc-bounce { animation: ncBounce 1.8s infinite; }
     @keyframes ncBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+    @keyframes ncLiveSnowFall {
+      0% { transform: translate3d(0, -16px, 0); }
+      50% { transform: translate3d(18px, 50vh, 0); }
+      100% { transform: translate3d(-14px, 102vh, 0); }
+    }
+    @keyframes ncLiveSparkleTwinkle {
+      0%, 100% { opacity: 0.18; transform: scale(0.65) rotate(0deg); }
+      50% { opacity: 0.95; transform: scale(1.18) rotate(18deg); }
+    }
+    .nc-live-snowflake {
+      position: absolute;
+      top: -16px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.96) 0%, rgba(240,248,255,0.55) 55%, rgba(255,255,255,0) 100%);
+      animation-name: ncLiveSnowFall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+    .nc-live-sparkle {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+      text-shadow: 0 0 10px rgba(230, 199, 126, 0.85);
+      animation-name: ncLiveSparkleTwinkle;
+      animation-timing-function: ease-in-out;
+      animation-iteration-count: infinite;
+    }
   `}</style>
 );
 
