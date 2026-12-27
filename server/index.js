@@ -55,7 +55,12 @@ await client.connect();
 const database = client.db(process.env.MONGODB_DB?.trim() || "paperlesspost");
 
 const users = database.collection("users");
-const existingUserIndexes = await users.indexes();
+let existingUserIndexes = [];
+try {
+  existingUserIndexes = await users.indexes();
+} catch (error) {
+  if (error?.code !== 26) throw error;
+}
 const oldEmailIdx = existingUserIndexes.find((idx) => idx.name === "email_1");
 if (oldEmailIdx && !oldEmailIdx.sparse) {
   await users.dropIndex("email_1");
