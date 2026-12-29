@@ -72,6 +72,12 @@ const otpCodes = database.collection("otp_codes");
 await otpCodes.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 await otpCodes.createIndex({ channel: 1, identifier: 1 }, { unique: true });
 
+const pendingRegistrations = database.collection("pending_registrations");
+await pendingRegistrations.createIndex({ expiresAt: 1 }, {
+  expireAfterSeconds: 0,
+});
+await pendingRegistrations.createIndex({ pendingId: 1 }, { unique: true });
+
 const designs = database.collection("invitation_designs");
 await designs.createIndex({ slotId: 1 }, { unique: true });
 
@@ -334,23 +340,252 @@ app.post("/api/auth/register", async (request, response) => {
   }
 
   const now = new Date();
-  const newUser = {
+  const pendingId = new ObjectId().toString();
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+  const pending = {
+    pendingId,
     email: normalizedEmail,
     phone: normalizedPhone,
     name: normalizedName,
     passwordHash: hashPassword(rawPassword),
-    authProvider: "password",
-    role: wantsCreator ? "creator" : "user",
-    status: "active",
+    wantsCreator: Boolean(wantsCreator),
     studioName: String(studioName || "").trim().slice(0, 100),
     portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
     bio: String(bio || "").trim().slice(0, 400),
-    creatorAppliedAt: wantsCreator ? now : null,
+    createdAt: now,
+    expiresAt,
+  };
+
+  await pendingRegistrations.insertOne(pending);
+
+  const sendOtp = async (channel, identifier) => {
+    const otp = generateNumericOtp();
+    const otpHash = hashOtp(channel, identifier, otp);
+    await otpCodes.updateOne(
+      { channel, identifier },
+      {
+        $set: {
+          channel,
+          identifier,
+          otpHash,
+          attempts: 0,
+          lastSentAt: now,
+          expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+        },
+      },
+      { upsert: true },
+    );
+    return channel === "email"
+      ? sendEmailOtp({ to: identifier, otp })
+      : sendSmsOtp({ to: identifier, otp });
+  };
+
+  try {
+    await Promise.all([
+      sendOtp("email", normalizedEmail),
+      sendOtp("sms", normalizedPhone),
+    ]);
+  } catch (err) {
+    await pendingRegistrations.deleteOne({ pendingId });
+    await otpCodes.deleteMany({
+      $or: [
+        { channel: "email", identifier: normalizedEmail },
+        { channel: "sms", identifier: normalizedPhone },
+      ],
+    });
+    response.status(503).json({
+      error: err?.message || "Could not deliver verification codes.",
+    });
+    return;
+  }
+
+  response.status(202).json({
+    pendingId,
+    email: normalizedEmail,
+    phone: normalizedPhone,
+    expiresInSeconds: 900,
+  });
+});
+
+app.post("/api/auth/register/resend", async (request, response) => {
+  const pendingId = String(request.body?.pendingId || "").trim();
+  const pending = await pendingRegistrations.findOne({ pendingId });
+  if (!pending || new Date(pending.expiresAt).getTime() < Date.now()) {
+    response.status(400).json({
+      error: "Signup verification expired. Please create the account again.",
+    });
+    return;
+  }
+
+  const now = new Date();
+  const existingCodes = await otpCodes
+    .find({
+      $or: [
+        { channel: "email", identifier: pending.email },
+        { channel: "sms", identifier: pending.phone },
+      ],
+    })
+    .toArray();
+  const cooldownCode = existingCodes.find(
+    (record) =>
+      record.lastSentAt &&
+      now.getTime() - new Date(record.lastSentAt).getTime() < 45_000,
+  );
+  if (cooldownCode) {
+    const waitSeconds = Math.ceil(
+      (45_000 -
+        (now.getTime() - new Date(cooldownCode.lastSentAt).getTime())) /
+        1000,
+    );
+    response.status(429).json({
+      error: `Please wait ${waitSeconds}s before resending codes.`,
+    });
+    return;
+  }
+
+  const resendOtp = async (channel, identifier) => {
+    const otp = generateNumericOtp();
+    const otpHash = hashOtp(channel, identifier, otp);
+    await otpCodes.updateOne(
+      { channel, identifier },
+      {
+        $set: {
+          channel,
+          identifier,
+          otpHash,
+          attempts: 0,
+          lastSentAt: now,
+          expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
+        },
+      },
+      { upsert: true },
+    );
+    return channel === "email"
+      ? sendEmailOtp({ to: identifier, otp })
+      : sendSmsOtp({ to: identifier, otp });
+  };
+
+  try {
+    await Promise.all([
+      resendOtp("email", pending.email),
+      resendOtp("sms", pending.phone),
+    ]);
+  } catch (err) {
+    response.status(503).json({
+      error: err?.message || "Could not resend verification codes.",
+    });
+    return;
+  }
+
+  await pendingRegistrations.updateOne(
+    { pendingId },
+    { $set: { expiresAt: new Date(now.getTime() + 15 * 60 * 1000) } },
+  );
+  response.json({ sent: true, expiresInSeconds: 900 });
+});
+
+app.post("/api/auth/register/verify", async (request, response) => {
+  const pendingId = String(request.body?.pendingId || "").trim();
+  const emailOtp = String(request.body?.emailOtp || "").trim();
+  const smsOtp = String(request.body?.smsOtp || "").trim();
+  if (!pendingId || !/^\d{6}$/.test(emailOtp) || !/^\d{6}$/.test(smsOtp)) {
+    response.status(400).json({
+      error: "Enter the 6-digit email and mobile verification codes.",
+    });
+    return;
+  }
+
+  const pending = await pendingRegistrations.findOne({ pendingId });
+  if (!pending || new Date(pending.expiresAt).getTime() < Date.now()) {
+    response.status(400).json({
+      error: "Signup verification expired. Please create the account again.",
+    });
+    return;
+  }
+
+  const emailRecord = await otpCodes.findOne({
+    channel: "email",
+    identifier: pending.email,
+  });
+  const smsRecord = await otpCodes.findOne({
+    channel: "sms",
+    identifier: pending.phone,
+  });
+  if (
+    !emailRecord ||
+    !smsRecord ||
+    new Date(emailRecord.expiresAt).getTime() < Date.now() ||
+    new Date(smsRecord.expiresAt).getTime() < Date.now()
+  ) {
+    response.status(400).json({
+      error: "A verification code expired. Please resend the codes.",
+    });
+    return;
+  }
+
+  if (
+    (emailRecord.attempts || 0) >= 5 ||
+    (smsRecord.attempts || 0) >= 5
+  ) {
+    response.status(429).json({
+      error: "Too many failed attempts. Please resend the verification codes.",
+    });
+    return;
+  }
+
+  if (!verifyOtpHash("email", pending.email, emailOtp, emailRecord.otpHash)) {
+    await otpCodes.updateOne(
+      { channel: "email", identifier: pending.email },
+      { $inc: { attempts: 1 } },
+    );
+    response.status(401).json({ error: "Incorrect email verification code." });
+    return;
+  }
+  if (!verifyOtpHash("sms", pending.phone, smsOtp, smsRecord.otpHash)) {
+    await otpCodes.updateOne(
+      { channel: "sms", identifier: pending.phone },
+      { $inc: { attempts: 1 } },
+    );
+    response.status(401).json({ error: "Incorrect mobile verification code." });
+    return;
+  }
+
+  const existing = await users.findOne({
+    $or: [{ email: pending.email }, { phone: pending.phone }],
+  });
+  if (existing) {
+    response.status(409).json({
+      error: "An account with this email or mobile number already exists.",
+    });
+    return;
+  }
+
+  const now = new Date();
+  const newUser = {
+    email: pending.email,
+    phone: pending.phone,
+    emailVerified: true,
+    phoneVerified: true,
+    name: pending.name,
+    passwordHash: pending.passwordHash,
+    authProvider: "password",
+    role: pending.wantsCreator ? "creator" : "user",
+    status: "active",
+    studioName: pending.studioName || "",
+    portfolioUrl: pending.portfolioUrl || "",
+    bio: pending.bio || "",
+    creatorAppliedAt: pending.wantsCreator ? now : null,
     createdAt: now,
     lastLoginAt: now,
   };
-
   await users.insertOne(newUser);
+  await pendingRegistrations.deleteOne({ pendingId });
+  await otpCodes.deleteMany({
+    $or: [
+      { channel: "email", identifier: pending.email },
+      { channel: "sms", identifier: pending.phone },
+    ],
+  });
   const safeUser = sanitizeUser(newUser);
   const token = createAuthToken(safeUser);
   response.status(201).json({ token, user: safeUser });

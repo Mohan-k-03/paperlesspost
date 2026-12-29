@@ -19,6 +19,8 @@ import {
   loginUser,
   logoutUserSession,
   registerUser,
+  resendRegistrationCodes,
+  verifyRegistrationCodes,
   requestOtpCode,
   saveInvitationDesign,
   setAuthToken,
@@ -556,7 +558,7 @@ export default function App() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("login"); // "login" | "register" | "otp" | "complete-phone"
+  const [authMode, setAuthMode] = useState("login"); // "login" | "register" | "register-verify" | "otp" | "complete-phone"
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
@@ -598,6 +600,11 @@ export default function App() {
     studioName: "",
   });
   const [otpSentInfo, setOtpSentInfo] = useState(null);
+  const [registrationPending, setRegistrationPending] = useState(null);
+  const [registrationCodes, setRegistrationCodes] = useState({
+    emailOtp: "",
+    smsOtp: "",
+  });
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [pendingCheckoutAction, setPendingCheckoutAction] = useState(null);
   const [purchaseRefreshTick, setPurchaseRefreshTick] = useState(0);
@@ -881,26 +888,74 @@ export default function App() {
 
     setAuthBusy(true);
     try {
-      const result =
-        authMode === "register"
-          ? await registerUser({
+      if (authMode === "register") {
+        const result = await registerUser({
               name: loginForm.name.trim(),
               email: loginForm.email.trim(),
               phone: loginForm.phone.trim(),
               password: loginForm.password,
               wantsCreator: loginForm.wantsCreator,
               studioName: loginForm.studioName,
-            })
-          : await loginUser({
+            });
+        if (result?.pendingId) {
+          setRegistrationPending(result);
+          setRegistrationCodes({ emailOtp: "", smsOtp: "" });
+          setAuthMode("register-verify");
+          setLoginError("");
+          return;
+        }
+      } else {
+        const result = await loginUser({
               identifier: loginForm.email.trim(),
               password: loginForm.password,
             });
-
-      if (result?.user) {
-        completeUserSignIn(result.user);
+        if (result?.user) completeUserSignIn(result.user);
       }
     } catch (err) {
       setLoginError(err?.message || "Authentication failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyRegistration = async (e) => {
+    e.preventDefault();
+    setLoginError("");
+    if (
+      !/^\d{6}$/.test(registrationCodes.emailOtp) ||
+      !/^\d{6}$/.test(registrationCodes.smsOtp)
+    ) {
+      setLoginError("Enter both 6-digit verification codes.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const result = await verifyRegistrationCodes({
+        pendingId: registrationPending.pendingId,
+        emailOtp: registrationCodes.emailOtp,
+        smsOtp: registrationCodes.smsOtp,
+      });
+      if (result?.user) {
+        setRegistrationPending(null);
+        completeUserSignIn(result.user);
+      }
+    } catch (err) {
+      setLoginError(err?.message || "Verification failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendRegistrationCodes = async () => {
+    setLoginError("");
+    setAuthBusy(true);
+    try {
+      await resendRegistrationCodes(registrationPending.pendingId);
+      setLoginError("");
+      setRegistrationCodes({ emailOtp: "", smsOtp: "" });
+      setOtpSentInfo({ identifier: "email and mobile" });
+    } catch (err) {
+      setLoginError(err?.message || "Could not resend codes.");
     } finally {
       setAuthBusy(false);
     }
@@ -3050,7 +3105,7 @@ export default function App() {
                           className="fw-bold mb-1"
                           style={{ fontSize: "1.8rem" }}
                         >
-                          {authMode === "register"
+                          {authMode === "register" || authMode === "register-verify"
                             ? "Create account"
                             : authMode === "otp"
                               ? "Quick OTP"
@@ -3064,6 +3119,8 @@ export default function App() {
                         >
                           {authMode === "register"
                             ? "Email & mobile required, or use Google + mobile."
+                            : authMode === "register-verify"
+                              ? "Enter the codes sent to your email and mobile."
                             : authMode === "otp"
                               ? "Verify with a 6-digit code."
                               : authMode === "complete-phone"
@@ -3105,7 +3162,96 @@ export default function App() {
                       </div>
                     )}
 
-                    {authMode === "complete-phone" ? (
+                    {authMode === "register-verify" ? (
+                      <form onSubmit={handleVerifyRegistration} noValidate>
+                        <div
+                          className="py-2 px-3 rounded-3 small mb-3"
+                          style={{
+                            backgroundColor: "rgba(230, 199, 126, 0.14)",
+                            border: "1px solid rgba(230, 199, 126, 0.35)",
+                          }}
+                        >
+                          Codes sent to <strong>{registrationPending?.email}</strong>{" "}
+                          and <strong>{registrationPending?.phone}</strong>.
+                        </div>
+                        {otpSentInfo && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(34, 197, 94, 0.2)",
+                              border: "1px solid rgba(34, 197, 94, 0.45)",
+                            }}
+                          >
+                            New verification codes sent to your email and mobile.
+                          </div>
+                        )}
+                        {[
+                          {
+                            key: "emailOtp",
+                            label: "Email code",
+                            icon: "bi-envelope",
+                          },
+                          {
+                            key: "smsOtp",
+                            label: "Mobile code",
+                            icon: "bi-phone",
+                          },
+                        ].map((field) => (
+                          <div className="mb-3" key={field.key}>
+                            <label
+                              className="form-label small mb-1"
+                              style={{ color: "rgba(250,246,240,0.88)" }}
+                            >
+                              <i className={`bi ${field.icon} me-1`} />
+                              {field.label}
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={6}
+                              value={registrationCodes[field.key]}
+                              onChange={(e) =>
+                                setRegistrationCodes((prev) => ({
+                                  ...prev,
+                                  [field.key]: e.target.value
+                                    .replace(/\D/g, "")
+                                    .slice(0, 6),
+                                }))
+                              }
+                              placeholder="• • • • • •"
+                              className="form-control noel-glass-input text-center fw-bold"
+                              style={{ letterSpacing: "0.3em" }}
+                            />
+                          </div>
+                        ))}
+                        {loginError && (
+                          <div
+                            className="py-2 px-3 rounded-3 small mb-3"
+                            style={{
+                              backgroundColor: "rgba(185, 28, 28, 0.32)",
+                              border: "1px solid rgba(248, 113, 113, 0.5)",
+                            }}
+                          >
+                            {loginError}
+                          </div>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="btn w-100 noel-glass-cta mb-2"
+                        >
+                          {authBusy ? "Verifying..." : "Verify & Create account →"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          onClick={handleResendRegistrationCodes}
+                          className="btn btn-link btn-sm w-100 text-white"
+                        >
+                          Resend email & mobile codes
+                        </button>
+                      </form>
+                    ) : authMode === "complete-phone" ? (
                       <form onSubmit={handleCompletePhoneSubmit} noValidate>
                         {user?.email && (
                           <div
@@ -3569,7 +3715,8 @@ export default function App() {
                     )}
 
                     {/* Divider + Continue Options */}
-                    {authMode !== "complete-phone" && (
+                    {authMode !== "complete-phone" &&
+                      authMode !== "register-verify" && (
                       <>
                         <div className="d-flex align-items-center gap-3 my-3">
                           <div
@@ -3737,7 +3884,7 @@ export default function App() {
                               </button>
                             </div>
                           </div>
-                        )}
+                          )}
 
                         <div className="text-center small mb-2">
                           {authMode === "register" ? (

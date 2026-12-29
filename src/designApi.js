@@ -83,6 +83,24 @@ export async function registerUser(payload) {
   return data;
 }
 
+export async function resendRegistrationCodes(pendingId) {
+  return request("/api/auth/register/resend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pendingId }),
+  });
+}
+
+export async function verifyRegistrationCodes(payload) {
+  const data = await request("/api/auth/register/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (data?.token) setAuthToken(data.token);
+  return data;
+}
+
 export async function loginUser(payload) {
   const data = await request("/api/auth/login", {
     method: "POST",
