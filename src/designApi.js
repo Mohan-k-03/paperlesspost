@@ -101,6 +101,14 @@ export async function verifyRegistrationCodes(payload) {
   return data;
 }
 
+export function verifyRegistrationEmailOtp(payload) {
+  return request("/api/auth/register/email/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function loginUser(payload) {
   const data = await request("/api/auth/login", {
     method: "POST",

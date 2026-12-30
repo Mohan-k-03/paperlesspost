@@ -21,6 +21,7 @@ import {
   registerUser,
   resendRegistrationCodes,
   verifyRegistrationCodes,
+  verifyRegistrationEmailOtp,
   requestOtpCode,
   saveInvitationDesign,
   setAuthToken,
@@ -601,6 +602,11 @@ export default function App() {
   });
   const [otpSentInfo, setOtpSentInfo] = useState(null);
   const [registrationPending, setRegistrationPending] = useState(null);
+  const [emailVerification, setEmailVerification] = useState({
+    otpSent: false,
+    otp: "",
+    verified: false,
+  });
   const [registrationCodes, setRegistrationCodes] = useState({
     emailOtp: "",
   });
@@ -892,13 +898,7 @@ export default function App() {
               wantsCreator: loginForm.wantsCreator,
               studioName: loginForm.studioName,
             });
-        if (result?.pendingId) {
-          setRegistrationPending(result);
-          setRegistrationCodes({ emailOtp: "" });
-          setAuthMode("register-verify");
-          setLoginError("");
-          return;
-        }
+        if (result?.user) completeUserSignIn(result.user);
       } else {
         const result = await loginUser({
               identifier: loginForm.email.trim(),
@@ -947,6 +947,54 @@ export default function App() {
       setOtpSentInfo({ identifier: "email" });
     } catch (err) {
       setLoginError(err?.message || "Could not resend codes.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSendRegistrationEmailOtp = async () => {
+    setLoginError("");
+    const email = loginForm.email.trim();
+    if (!email) {
+      setLoginError("Please enter your email address.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await requestOtpCode({ channel: "email", identifier: email });
+      setEmailVerification((prev) => ({
+        ...prev,
+        otpSent: true,
+        otp: "",
+        verified: false,
+      }));
+      setOtpCooldown(45);
+    } catch (err) {
+      setLoginError(err?.message || "Could not send email verification code.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyRegistrationEmailOtp = async () => {
+    setLoginError("");
+    const email = loginForm.email.trim();
+    if (!/^\d{6}$/.test(emailVerification.otp)) {
+      setLoginError("Enter the 6-digit email verification code.");
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await verifyRegistrationEmailOtp({
+        email,
+        otp: emailVerification.otp,
+      });
+      setEmailVerification((prev) => ({
+        ...prev,
+        verified: true,
+      }));
+    } catch (err) {
+      setLoginError(err?.message || "Email verification failed.");
     } finally {
       setAuthBusy(false);
     }
@@ -3068,7 +3116,10 @@ export default function App() {
         <>
           <div
             className="modal-backdrop fade show"
-            onClick={() => setLoginModalOpen(false)}
+            onClick={() => {
+              setLoginModalOpen(false);
+              setLoginError("");
+            }}
             style={{
               zIndex: 1090,
               backgroundColor: "rgba(14, 10, 12, 0.76)",
@@ -3080,7 +3131,10 @@ export default function App() {
             aria-modal="true"
             className="modal fade show d-block"
             style={{ zIndex: 1095 }}
-            onClick={() => setLoginModalOpen(false)}
+            onClick={() => {
+              setLoginModalOpen(false);
+              setLoginError("");
+            }}
           >
             <div
               className="modal-dialog modal-dialog-centered modal-dialog-scrollable"
@@ -3123,7 +3177,10 @@ export default function App() {
                       <button
                         type="button"
                         aria-label="Close"
-                        onClick={() => setLoginModalOpen(false)}
+                        onClick={() => {
+                          setLoginModalOpen(false);
+                          setLoginError("");
+                        }}
                         className="btn btn-sm rounded-circle text-white"
                         style={{
                           width: "32px",
@@ -3515,23 +3572,103 @@ export default function App() {
                               ? "Email address *"
                               : "Email or mobile number"}
                           </label>
-                          <input
-                            type={authMode === "register" ? "email" : "text"}
-                            value={loginForm.email}
-                            onChange={(e) =>
-                              setLoginForm({
-                                ...loginForm,
-                                email: e.target.value,
-                              })
-                            }
-                            placeholder={
-                              authMode === "register"
-                                ? "you@studio.com"
-                                : "you@studio.com or +91..."
-                            }
-                            className="form-control noel-glass-input"
-                          />
+                          {authMode === "register" ? (
+                            <div className="d-flex gap-2">
+                              <input
+                                type="email"
+                                value={loginForm.email}
+                                onChange={(e) => {
+                                  setLoginForm({
+                                    ...loginForm,
+                                    email: e.target.value,
+                                  });
+                                  setEmailVerification({
+                                    otpSent: false,
+                                    otp: "",
+                                    verified: false,
+                                  });
+                                }}
+                                placeholder="you@studio.com"
+                                className="form-control noel-glass-input"
+                              />
+                              <button
+                                type="button"
+                                disabled={authBusy || otpCooldown > 0 || emailVerification.verified}
+                                onClick={handleSendRegistrationEmailOtp}
+                                className="btn flex-shrink-0 px-3 fw-semibold"
+                                style={{
+                                  backgroundColor: "rgba(230, 199, 126, 0.22)",
+                                  border: "1px solid rgba(230, 199, 126, 0.38)",
+                                  color: "#FAF6F0",
+                                  borderRadius: "12px",
+                                  fontSize: "0.82rem",
+                                }}
+                              >
+                                {emailVerification.verified
+                                  ? "Verified"
+                                  : otpCooldown > 0
+                                    ? `${otpCooldown}s`
+                                    : "Verify"}
+                              </button>
+                            </div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={loginForm.email}
+                              onChange={(e) =>
+                                setLoginForm({
+                                  ...loginForm,
+                                  email: e.target.value,
+                                })
+                              }
+                              placeholder="you@studio.com or +91..."
+                              className="form-control noel-glass-input"
+                            />
+                          )}
                         </div>
+
+                        {authMode === "register" && emailVerification.otpSent && !emailVerification.verified && (
+                          <div className="mb-3">
+                            <label
+                              className="form-label small mb-1"
+                              style={{ color: "rgba(250,246,240,0.88)" }}
+                            >
+                              6-digit email verification code
+                            </label>
+                            <div className="d-flex gap-2">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={emailVerification.otp}
+                                onChange={(e) =>
+                                  setEmailVerification((prev) => ({
+                                    ...prev,
+                                    otp: e.target.value.replace(/\D/g, "").slice(0, 6),
+                                  }))
+                                }
+                                placeholder="• • • • • •"
+                                className="form-control noel-glass-input text-center fw-bold"
+                                style={{ letterSpacing: "0.3em" }}
+                              />
+                              <button
+                                type="button"
+                                disabled={authBusy}
+                                onClick={handleVerifyRegistrationEmailOtp}
+                                className="btn flex-shrink-0 px-3 fw-semibold"
+                                style={{
+                                  backgroundColor: "rgba(230, 199, 126, 0.22)",
+                                  border: "1px solid rgba(230, 199, 126, 0.38)",
+                                  color: "#FAF6F0",
+                                  borderRadius: "12px",
+                                  fontSize: "0.82rem",
+                                }}
+                              >
+                                Verify code
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         <div className="mb-3">
                           <label
@@ -3658,7 +3795,7 @@ export default function App() {
 
                         <button
                           type="submit"
-                          disabled={authBusy}
+                          disabled={authBusy || (authMode === "register" && !emailVerification.verified)}
                           className="btn w-100 noel-glass-cta"
                         >
                           {authBusy

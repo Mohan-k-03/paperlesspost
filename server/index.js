@@ -341,67 +341,88 @@ app.post("/api/auth/register", async (request, response) => {
     return;
   }
 
-  const now = new Date();
-  const pendingId = new ObjectId().toString();
-  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
-  const pending = {
-    pendingId,
-    email: normalizedEmail,
-    phone: normalizedPhone,
-    name: normalizedName,
-    passwordHash: hashPassword(rawPassword),
-    wantsCreator: Boolean(wantsCreator),
-    studioName: String(studioName || "").trim().slice(0, 100),
-    portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
-    bio: String(bio || "").trim().slice(0, 400),
-    createdAt: now,
-    expiresAt,
-  };
-
-  await pendingRegistrations.insertOne(pending);
-
-  const sendOtp = async (channel, identifier) => {
-    const otp = generateNumericOtp();
-    const otpHash = hashOtp(channel, identifier, otp);
-    await otpCodes.updateOne(
-      { channel, identifier },
-      {
-        $set: {
-          channel,
-          identifier,
-          otpHash,
-          attempts: 0,
-          lastSentAt: now,
-          expiresAt: new Date(now.getTime() + 5 * 60 * 1000),
-        },
-      },
-      { upsert: true },
-    );
-    return channel === "email"
-      ? sendEmailOtp({ to: identifier, otp })
-      : sendSmsOtp({ to: identifier, otp });
-  };
-
-  try {
-    await sendOtp("email", normalizedEmail);
-  } catch (err) {
-    await pendingRegistrations.deleteOne({ pendingId });
-    await otpCodes.deleteOne({
-      channel: "email",
-      identifier: normalizedEmail,
-    });
-    response.status(503).json({
-      error: err?.message || "Could not deliver the verification code.",
+  const emailVerification = await otpCodes.findOne({
+    channel: "email",
+    identifier: normalizedEmail,
+  });
+  if (
+    !emailVerification?.verifiedAt ||
+    new Date(emailVerification.verifiedAt).getTime() < Date.now() - 15 * 60 * 1000
+  ) {
+    response.status(400).json({
+      error: "Please verify your email address before creating the account.",
     });
     return;
   }
 
-  response.status(202).json({
-    pendingId,
+  const now = new Date();
+  const newUser = {
     email: normalizedEmail,
     phone: normalizedPhone,
-    expiresInSeconds: 900,
+    emailVerified: true,
+    phoneVerified: false,
+    name: normalizedName,
+    passwordHash: hashPassword(rawPassword),
+    authProvider: "password",
+    role: wantsCreator ? "creator" : "user",
+    status: "active",
+    studioName: String(studioName || "").trim().slice(0, 100),
+    portfolioUrl: String(portfolioUrl || "").trim().slice(0, 300),
+    bio: String(bio || "").trim().slice(0, 400),
+    creatorAppliedAt: wantsCreator ? now : null,
+    createdAt: now,
+    lastLoginAt: now,
+  };
+  await users.insertOne(newUser);
+  await otpCodes.deleteOne({
+    channel: "email",
+    identifier: normalizedEmail,
   });
+  const safeUser = sanitizeUser(newUser);
+  const token = createAuthToken(safeUser);
+  response.status(201).json({ token, user: safeUser });
+});
+
+app.post("/api/auth/register/email/verify", async (request, response) => {
+  const email = normalizeEmail(String(request.body?.email || "").trim());
+  const otp = String(request.body?.otp || "").trim();
+  if (!email || !/^\d{6}$/.test(otp)) {
+    response.status(400).json({
+      error: "A valid email address and 6-digit OTP are required.",
+    });
+    return;
+  }
+
+  const record = await otpCodes.findOne({ channel: "email", identifier: email });
+  if (
+    !record ||
+    new Date(record.expiresAt).getTime() < Date.now()
+  ) {
+    response.status(400).json({
+      error: "Email OTP expired or not found. Request a new code.",
+    });
+    return;
+  }
+  if ((record.attempts || 0) >= 5) {
+    response.status(429).json({
+      error: "Too many failed attempts. Request a new email code.",
+    });
+    return;
+  }
+  if (!verifyOtpHash("email", email, otp, record.otpHash)) {
+    await otpCodes.updateOne(
+      { channel: "email", identifier: email },
+      { $inc: { attempts: 1 } },
+    );
+    response.status(401).json({ error: "Incorrect email verification code." });
+    return;
+  }
+
+  await otpCodes.updateOne(
+    { channel: "email", identifier: email },
+    { $set: { verifiedAt: new Date() } },
+  );
+  response.json({ verified: true, email });
 });
 
 app.post("/api/auth/register/resend", async (request, response) => {
