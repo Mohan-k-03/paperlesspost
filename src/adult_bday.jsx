@@ -5207,6 +5207,7 @@ function getTemplateDesigner(template) {
 const COLOR_DOT_HEX = {
   Red: "#c84e4e",
   Pink: "#e6a4b0",
+  Yellow: "#ddbd6b",
   Peach: "#edc6a8",
   Blue: "#8299b2",
   Green: "#80936e",
@@ -5416,7 +5417,14 @@ function CategoryTemplatesPage({
   );
 
   const availableColors = Array.from(
-    new Set(categoryTemplates.map(getTemplateColorGroup)),
+    new Set([
+      "Red",
+      "Pink",
+      "Blue",
+      "Green",
+      "Yellow",
+      ...categoryTemplates.map(getTemplateColorGroup),
+    ]),
   );
 
   const availableDesigners = Array.from(
@@ -5825,40 +5833,47 @@ function CategoryTemplatesPage({
       </header>
 
       {/* Main Filter Sidebar + Responsive Grid */}
-      <main className="container py-4 py-md-5 nc-cat-catalog">
+      <main className="nc-cat-catalog-wrap">
         <style>{`
+          .nc-cat-catalog-wrap { background: #fff; padding: 28px 24px 64px; color: #24211f; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
+          .nc-cat-catalog-inner { max-width: 1300px; margin: 0 auto; }
           .nc-cat-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 34px; align-items: start; }
-          .nc-cat-filter-panel { color: #2f2925; font-size: 12px; background: #fff; border: 1px solid rgba(200, 155, 60, 0.25); border-radius: 14px; padding: 18px 16px; position: sticky; top: 96px; }
-          .nc-cat-filter-title { display: flex; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid #e8e4e0; font-size: 12px; font-weight: 700; color: #23140e; }
-          .nc-cat-list { padding: 14px 0 12px; border-bottom: 1px solid #e8e4e0; }
-          .nc-cat-list h2 { font-size: 11px; font-weight: 700; margin: 0 0 8px; color: #23140e; }
+          .nc-cat-filter-panel { align-self: start; color: #2f2925; font-size: 12px; background: transparent; border: 0; padding: 0; position: sticky; top: 96px; }
+          .nc-cat-filter-title { display: flex; align-items: center; gap: 8px; padding: 0 0 13px; border-bottom: 1px solid #e8e4e0; font-size: 12px; font-weight: 600; color: #2f2925; }
+          .nc-cat-list { padding: 15px 0 14px; border-bottom: 1px solid #e8e4e0; }
+          .nc-cat-list h2 { font-size: 11px; font-weight: 700; margin: 0 0 8px; color: #2f2925; }
           .nc-cat-list button, .nc-cat-filter-options button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: transparent; color: #5b544e; text-align: left; font: inherit; cursor: pointer; }
           .nc-cat-list button:hover, .nc-cat-filter-options button:hover, .nc-cat-list button.is-active, .nc-cat-filter-options button.is-active { color: #9c3d36; font-weight: 700; }
           .nc-cat-filter-group { border-bottom: 1px solid #e8e4e0; }
-          .nc-cat-filter-group:last-of-type { border-bottom: 0; }
-          .nc-cat-filter-group summary { display: flex; justify-content: space-between; padding: 12px 0; cursor: pointer; list-style: none; font-size: 12px; font-weight: 500; color: #2f2925; }
+          .nc-cat-filter-group summary { display: flex; justify-content: space-between; padding: 13px 0; cursor: pointer; list-style: none; font-size: 12px; color: #2f2925; }
           .nc-cat-filter-group summary::-webkit-details-marker { display: none; }
           .nc-cat-filter-group summary::after { content: "⌄"; font-size: 15px; color: #766d66; }
           .nc-cat-filter-group[open] summary::after { content: "⌃"; }
-          .nc-cat-filter-options { display: grid; gap: 2px; padding: 0 0 10px 3px; }
-          .nc-cat-color-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #d5cec6; flex-shrink: 0; }
-          .nc-cat-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
+          .nc-cat-filter-options { display: grid; gap: 1px; padding: 0 0 10px 3px; }
+          .nc-cat-color-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #ddd; flex-shrink: 0; }
+          .nc-cat-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
           .nc-cat-toolbar p { color: #716963; font-size: 12px; margin: 0; }
           .nc-cat-toolbar-actions { display: flex; align-items: center; gap: 8px; }
-          .nc-cat-toolbar-actions button, .nc-cat-toolbar-actions select { border: 1px solid #e2ddd8; border-radius: 6px; background: #fff; padding: 8px 11px; color: #37312d; font-size: 12px; cursor: pointer; }
-          .nc-cat-toolbar-actions button.is-active { border-color: #9c3d36; color: #9c3d36; font-weight: 600; }
-          .nc-cat-fav-btn { position: absolute; z-index: 6; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(200, 155, 60, 0.35); background: rgba(255, 253, 249, 0.92); color: #524a45; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+          .nc-cat-toolbar-actions button, .nc-cat-toolbar-actions select { border: 1px solid #e2ddd8; border-radius: 5px; background: #fff; padding: 8px 10px; color: #37312d; font: inherit; font-size: 11px; cursor: pointer; }
+          .nc-cat-toolbar-actions button.is-active { border-color: #9c3d36; color: #9c3d36; }
+          .nc-cat-fav-btn { position: absolute; z-index: 6; top: 9px; right: 20px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #ffffffdc; color: #524a45; display: grid; place-items: center; cursor: pointer; }
           .nc-cat-fav-btn.is-favorite { color: #b2484b; }
-          @media (max-width: 900px) { .nc-cat-layout { grid-template-columns: 190px minmax(0, 1fr); gap: 20px; } }
-          @media (max-width: 680px) {
-            .nc-cat-layout { grid-template-columns: 1fr; gap: 16px; }
+          .nc-cat-empty { padding: 64px 20px; text-align: center; border: 1px dashed #ded7cf; border-radius: 6px; color: #6f665e; background: #fffdf9; }
+          .nc-cat-empty-title { font: 500 26px/1.25 "Playfair Display", Georgia, serif; color: #281f1b; margin: 8px 0 6px; }
+          .nc-cat-empty-eyebrow { color: #9c3d36; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+          .nc-cat-empty button { margin-top: 10px; border: 0; background: none; color: #923e38; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+          @media (max-width: 850px) { .nc-cat-catalog-wrap { padding: 18px 18px 48px; } .nc-cat-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 20px; } }
+          @media (max-width: 620px) {
+            .nc-cat-catalog-wrap { padding: 14px 14px 40px; }
+            .nc-cat-layout { grid-template-columns: 1fr; gap: 14px; }
             .nc-cat-filter-panel { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
             .nc-cat-filter-title, .nc-cat-list { grid-column: 1 / -1; }
-            .nc-cat-list { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+            .nc-cat-list { display: flex; flex-wrap: wrap; gap: 2px 12px; }
             .nc-cat-list h2 { width: 100%; }
             .nc-cat-list button { width: auto; }
           }
         `}</style>
+        <div className="nc-cat-catalog-inner">
 
         {toastMessage && (
           <div
@@ -6147,19 +6162,19 @@ function CategoryTemplatesPage({
                 })}
               </div>
             ) : (
-              <div className="text-center p-5 rounded-4 border bg-white text-muted">
-                <p className="mb-2">No invitations match these filters.</p>
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="btn btn-sm btn-link fw-semibold"
-                  style={{ color: "#9c3d36" }}
-                >
+              <div className="nc-cat-empty">
+                <div className="nc-cat-empty-eyebrow">Noel &amp; Co. Atelier</div>
+                <h3 className="nc-cat-empty-title">Coming soon</h3>
+                <p className="small mb-1">
+                  New designs for this selection are coming soon.
+                </p>
+                <button type="button" onClick={clearAllFilters}>
                   Clear filters
                 </button>
               </div>
             )}
           </section>
+        </div>
         </div>
       </main>
 

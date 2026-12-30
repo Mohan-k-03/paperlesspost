@@ -861,8 +861,13 @@ export default function GreetingCardsPage({
             ))}
             {cards.length === 0 && (
               <div className="greeting-empty">
-                No cards match these filters.
-                <br />
+                <span className="greeting-eyebrow">Noel &amp; Co. Atelier</span>
+                <h3 style={{ font: '500 26px/1.25 "Playfair Display", Georgia, serif', color: "#281f1b", margin: "8px 0 6px" }}>
+                  Coming soon
+                </h3>
+                <p style={{ margin: "0 0 6px", fontSize: "12px" }}>
+                  New designs for this selection are coming soon.
+                </p>
                 <button type="button" onClick={clearFilters}>Clear filters</button>
               </div>
             )}
