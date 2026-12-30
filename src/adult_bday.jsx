@@ -47,6 +47,7 @@ import {
   Film,
   Snowflake,
   Mail,
+  Heart,
 } from "lucide-react";
 
 const FONT_DESIGN_PRESETS = [
@@ -5158,6 +5159,64 @@ function mapServerDesignToTemplate(record, index = 0) {
   };
 }
 
+const ENVELOPE_COLOR_GROUPS = {
+  pine: "Green",
+  sage: "Green",
+  mint: "Green",
+  emerald: "Green",
+  crimson: "Red",
+  burgundy: "Red",
+  ruby: "Red",
+  sky: "Blue",
+  navy: "Blue",
+  slate: "Blue",
+  blush: "Pink",
+  rose: "Pink",
+  peach: "Peach",
+  gold: "Gold",
+  amber: "Gold",
+  noir: "Dark",
+  black: "Dark",
+  midnight: "Dark",
+  ivory: "Cream",
+  cream: "Cream",
+  champagne: "Cream",
+};
+
+function getTemplateColorGroup(template) {
+  const envId = String(template?.defaultEnvelopeId || "").toLowerCase();
+  if (ENVELOPE_COLOR_GROUPS[envId]) return ENVELOPE_COLOR_GROUPS[envId];
+  const label = String(ENVELOPE_PRESETS[envId]?.label || "").toLowerCase();
+  if (label.includes("green") || label.includes("pine") || label.includes("sage")) return "Green";
+  if (label.includes("red") || label.includes("crimson") || label.includes("velvet")) return "Red";
+  if (label.includes("blue") || label.includes("sky") || label.includes("navy")) return "Blue";
+  if (label.includes("pink") || label.includes("blush") || label.includes("rose")) return "Pink";
+  if (label.includes("peach")) return "Peach";
+  if (label.includes("gold")) return "Gold";
+  if (label.includes("ivory") || label.includes("cream")) return "Cream";
+  return "Dark";
+}
+
+function getTemplateDesigner(template) {
+  return (
+    String(template?.designer || template?.studioName || "").trim() ||
+    "Noel & Co."
+  );
+}
+
+const COLOR_DOT_HEX = {
+  Red: "#c84e4e",
+  Pink: "#e6a4b0",
+  Peach: "#edc6a8",
+  Blue: "#8299b2",
+  Green: "#80936e",
+  Gold: "#c89b3c",
+  Dark: "#2d2522",
+  Cream: "#ebe4d6",
+};
+
+const FAVORITES_STORAGE_KEY = "noel_co_favorites_v1";
+
 function CategoryTemplatesPage({
   category = "all",
   user: externalUser,
@@ -5169,6 +5228,24 @@ function CategoryTemplatesPage({
 
   const [templates, setTemplates] = useState(INITIAL_INVITATION_TEMPLATES);
   const [filterMode, setFilterMode] = useState("all");
+  const [tagFilter, setTagFilter] = useState("");
+  const [colorFilter, setColorFilter] = useState("");
+  const [photoFilter, setPhotoFilter] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
+  const [designerFilter, setDesignerFilter] = useState("");
+  const [shapeFilter, setShapeFilter] = useState("");
+  const [sortBy, setSortBy] = useState("featured");
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const saved = JSON.parse(
+        window.localStorage.getItem(FAVORITES_STORAGE_KEY) || "[]",
+      );
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const [previewSessionKey, setPreviewSessionKey] = useState("");
@@ -5189,8 +5266,27 @@ function CategoryTemplatesPage({
 
   useEffect(() => {
     setFilterMode("all");
+    setTagFilter("");
+    setColorFilter("");
+    setPhotoFilter("");
+    setPriceFilter("");
+    setDesignerFilter("");
+    setShapeFilter("");
+    setShowFavoritesOnly(false);
+    setSortBy("featured");
     setPreviewTemplate(null);
   }, [category]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        FAVORITES_STORAGE_KEY,
+        JSON.stringify(favorites),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [favorites]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -5306,13 +5402,85 @@ function CategoryTemplatesPage({
       ? templates
       : templates.filter((t) => t.category === category);
 
-  const visibleTemplates = categoryTemplates.filter((t) => {
-    if (filterMode === "unlocked") return purchasedIds.includes(t.id);
-    if (category === "all" && filterMode !== "all") {
-      return t.category === filterMode;
-    }
-    return true;
-  });
+  const availableTags = Array.from(
+    new Set(
+      categoryTemplates
+        .flatMap((t) => (Array.isArray(t.tags) ? t.tags : []))
+        .filter(
+          (tag) =>
+            tag &&
+            !/1080\s*[×x]\s*1440/i.test(tag) &&
+            tag.toLowerCase() !== "custom asset",
+        ),
+    ),
+  );
+
+  const availableColors = Array.from(
+    new Set(categoryTemplates.map(getTemplateColorGroup)),
+  );
+
+  const availableDesigners = Array.from(
+    new Set(categoryTemplates.map(getTemplateDesigner)),
+  );
+
+  const visibleTemplates = categoryTemplates
+    .filter((t) => {
+      if (filterMode === "unlocked" && !purchasedIds.includes(t.id)) {
+        return false;
+      }
+      if (category === "all" && filterMode !== "all" && filterMode !== "unlocked") {
+        if (t.category !== filterMode) return false;
+      }
+      if (tagFilter && !(Array.isArray(t.tags) && t.tags.includes(tagFilter))) {
+        return false;
+      }
+      if (colorFilter && getTemplateColorGroup(t) !== colorFilter) return false;
+      if (photoFilter === "yes" && !t.photoSlot) return false;
+      if (photoFilter === "no" && Boolean(t.photoSlot)) return false;
+      const itemPrice = Number(t.price ?? 149);
+      if (priceFilter === "under" && itemPrice >= 150) return false;
+      if (priceFilter === "mid" && (itemPrice < 150 || itemPrice >= 200)) {
+        return false;
+      }
+      if (priceFilter === "over" && itemPrice < 200) return false;
+      if (designerFilter && getTemplateDesigner(t) !== designerFilter) {
+        return false;
+      }
+      const itemShape =
+        t.shape ||
+        (Array.isArray(t.tags) &&
+        t.tags.some((tg) => String(tg).toLowerCase().includes("landscape"))
+          ? "Landscape"
+          : "Portrait");
+      if (shapeFilter && itemShape !== shapeFilter) return false;
+      if (showFavoritesOnly && !favorites.includes(t.id)) return false;
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === "title") return String(a.title || "").localeCompare(String(b.title || ""));
+      if (sortBy === "price-asc") return Number(a.price ?? 149) - Number(b.price ?? 149);
+      if (sortBy === "price-desc") return Number(b.price ?? 149) - Number(a.price ?? 149);
+      return 0;
+    });
+
+  const clearAllFilters = () => {
+    setFilterMode("all");
+    setTagFilter("");
+    setColorFilter("");
+    setPhotoFilter("");
+    setPriceFilter("");
+    setDesignerFilter("");
+    setShapeFilter("");
+    setShowFavoritesOnly(false);
+    setSortBy("featured");
+  };
+
+  const toggleFavorite = (id) => {
+    setFavorites((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
 
   const currentCategoryMeta = CATEGORY_META[category] || CATEGORY_META.all;
 
@@ -5656,8 +5824,42 @@ function CategoryTemplatesPage({
         </div>
       </header>
 
-      {/* Main Bootstrap 5 Responsive 3-Column Grid */}
-      <main className="container py-5">
+      {/* Main Filter Sidebar + Responsive Grid */}
+      <main className="container py-4 py-md-5 nc-cat-catalog">
+        <style>{`
+          .nc-cat-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 34px; align-items: start; }
+          .nc-cat-filter-panel { color: #2f2925; font-size: 12px; background: #fff; border: 1px solid rgba(200, 155, 60, 0.25); border-radius: 14px; padding: 18px 16px; position: sticky; top: 96px; }
+          .nc-cat-filter-title { display: flex; align-items: center; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid #e8e4e0; font-size: 12px; font-weight: 700; color: #23140e; }
+          .nc-cat-list { padding: 14px 0 12px; border-bottom: 1px solid #e8e4e0; }
+          .nc-cat-list h2 { font-size: 11px; font-weight: 700; margin: 0 0 8px; color: #23140e; }
+          .nc-cat-list button, .nc-cat-filter-options button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: transparent; color: #5b544e; text-align: left; font: inherit; cursor: pointer; }
+          .nc-cat-list button:hover, .nc-cat-filter-options button:hover, .nc-cat-list button.is-active, .nc-cat-filter-options button.is-active { color: #9c3d36; font-weight: 700; }
+          .nc-cat-filter-group { border-bottom: 1px solid #e8e4e0; }
+          .nc-cat-filter-group:last-of-type { border-bottom: 0; }
+          .nc-cat-filter-group summary { display: flex; justify-content: space-between; padding: 12px 0; cursor: pointer; list-style: none; font-size: 12px; font-weight: 500; color: #2f2925; }
+          .nc-cat-filter-group summary::-webkit-details-marker { display: none; }
+          .nc-cat-filter-group summary::after { content: "⌄"; font-size: 15px; color: #766d66; }
+          .nc-cat-filter-group[open] summary::after { content: "⌃"; }
+          .nc-cat-filter-options { display: grid; gap: 2px; padding: 0 0 10px 3px; }
+          .nc-cat-color-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #d5cec6; flex-shrink: 0; }
+          .nc-cat-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; }
+          .nc-cat-toolbar p { color: #716963; font-size: 12px; margin: 0; }
+          .nc-cat-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+          .nc-cat-toolbar-actions button, .nc-cat-toolbar-actions select { border: 1px solid #e2ddd8; border-radius: 6px; background: #fff; padding: 8px 11px; color: #37312d; font-size: 12px; cursor: pointer; }
+          .nc-cat-toolbar-actions button.is-active { border-color: #9c3d36; color: #9c3d36; font-weight: 600; }
+          .nc-cat-fav-btn { position: absolute; z-index: 6; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(200, 155, 60, 0.35); background: rgba(255, 253, 249, 0.92); color: #524a45; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+          .nc-cat-fav-btn.is-favorite { color: #b2484b; }
+          @media (max-width: 900px) { .nc-cat-layout { grid-template-columns: 190px minmax(0, 1fr); gap: 20px; } }
+          @media (max-width: 680px) {
+            .nc-cat-layout { grid-template-columns: 1fr; gap: 16px; }
+            .nc-cat-filter-panel { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+            .nc-cat-filter-title, .nc-cat-list { grid-column: 1 / -1; }
+            .nc-cat-list { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+            .nc-cat-list h2 { width: 100%; }
+            .nc-cat-list button { width: auto; }
+          }
+        `}</style>
+
         {toastMessage && (
           <div
             className="alert alert-success d-flex align-items-center justify-content-between rounded-3 shadow-sm mb-4"
@@ -5675,24 +5877,289 @@ function CategoryTemplatesPage({
           </div>
         )}
 
-        <div className="row g-4">
-          {visibleTemplates.map((template) => (
-            <div key={template.id} className="col-12 col-md-6 col-lg-4">
-              <LiveInvitationGridCard
-                template={template}
-                showCategoryBadge={category === "all"}
-                user={activeUser}
-                isPurchased={purchasedIds.includes(template.id)}
-                onOpenInteractive={(tpl) => {
-                  setPreviewTemplate(tpl);
-                  setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
-                  setPreviewStartsEditing(false);
-                }}
-                onQuickDownloadClick={handleQuickDownloadFromGrid}
-                onDeleteCustomCard={handleDeleteCustomCard}
-              />
+        <div className="nc-cat-layout">
+          <aside
+            className="nc-cat-filter-panel"
+            aria-label={`Filter ${currentCategoryMeta.label}`}
+          >
+            <div className="nc-cat-filter-title">
+              <SlidersHorizontal size={15} aria-hidden="true" />
+              <span>Filters</span>
             </div>
-          ))}
+
+            <div className="nc-cat-list">
+              <h2>
+                {category === "all"
+                  ? "Collections"
+                  : currentCategoryMeta.label}
+              </h2>
+              <button
+                type="button"
+                className={filterMode === "all" && !tagFilter ? "is-active" : ""}
+                onClick={() => {
+                  setFilterMode("all");
+                  setTagFilter("");
+                }}
+              >
+                All{" "}
+                {category === "all"
+                  ? "invitations"
+                  : currentCategoryMeta.label.toLowerCase()}
+              </button>
+              <button
+                type="button"
+                className={filterMode === "unlocked" ? "is-active" : ""}
+                onClick={() => {
+                  setFilterMode(filterMode === "unlocked" ? "all" : "unlocked");
+                  setTagFilter("");
+                }}
+              >
+                Unlocked ({categoryTemplates.filter((t) => purchasedIds.includes(t.id)).length})
+              </button>
+
+              {category === "all"
+                ? [
+                    { id: "holiday", label: "Holiday & NYE" },
+                    { id: "kids-bday", label: "Kids' Birthday" },
+                    { id: "adult-bday", label: "Adult Birthday" },
+                    { id: "wedding", label: "Wedding" },
+                    { id: "baby", label: "Baby Shower" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={filterMode === item.id ? "is-active" : ""}
+                      onClick={() => {
+                        setFilterMode(item.id);
+                        setTagFilter("");
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))
+                : availableTags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className={tagFilter === tag ? "is-active" : ""}
+                      onClick={() => {
+                        setFilterMode("all");
+                        setTagFilter(tagFilter === tag ? "" : tag);
+                      }}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+            </div>
+
+            <details className="nc-cat-filter-group">
+              <summary>Color</summary>
+              <div className="nc-cat-filter-options">
+                <button
+                  type="button"
+                  className={!colorFilter ? "is-active" : ""}
+                  onClick={() => setColorFilter("")}
+                >
+                  Any color
+                </button>
+                {availableColors.map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    className={colorFilter === col ? "is-active" : ""}
+                    onClick={() => setColorFilter(colorFilter === col ? "" : col)}
+                  >
+                    <span
+                      className="nc-cat-color-dot"
+                      style={{ backgroundColor: COLOR_DOT_HEX[col] || "#999" }}
+                    />
+                    {col}
+                  </button>
+                ))}
+              </div>
+            </details>
+
+            <details className="nc-cat-filter-group">
+              <summary>Photo count</summary>
+              <div className="nc-cat-filter-options">
+                {[
+                  ["Any", ""],
+                  ["No photo", "no"],
+                  ["Includes photo", "yes"],
+                ].map(([label, val]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={photoFilter === val ? "is-active" : ""}
+                    onClick={() => setPhotoFilter(val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </details>
+
+            <details className="nc-cat-filter-group">
+              <summary>Price</summary>
+              <div className="nc-cat-filter-options">
+                {[
+                  ["Any price", ""],
+                  ["Under ₹150", "under"],
+                  ["₹150 – ₹199", "mid"],
+                  ["₹200 and up", "over"],
+                ].map(([label, val]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={priceFilter === val ? "is-active" : ""}
+                    onClick={() => setPriceFilter(val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </details>
+
+            <details className="nc-cat-filter-group">
+              <summary>Designer</summary>
+              <div className="nc-cat-filter-options">
+                <button
+                  type="button"
+                  className={!designerFilter ? "is-active" : ""}
+                  onClick={() => setDesignerFilter("")}
+                >
+                  All designers
+                </button>
+                {availableDesigners.map((designer) => (
+                  <button
+                    key={designer}
+                    type="button"
+                    className={designerFilter === designer ? "is-active" : ""}
+                    onClick={() =>
+                      setDesignerFilter(
+                        designerFilter === designer ? "" : designer,
+                      )
+                    }
+                  >
+                    {designer}
+                  </button>
+                ))}
+              </div>
+            </details>
+
+            <details className="nc-cat-filter-group">
+              <summary>Card shape</summary>
+              <div className="nc-cat-filter-options">
+                {["Any shape", "Portrait", "Landscape"].map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={
+                      (item === "Any shape" ? !shapeFilter : shapeFilter === item)
+                        ? "is-active"
+                        : ""
+                    }
+                    onClick={() =>
+                      setShapeFilter(
+                        item === "Any shape" || shapeFilter === item ? "" : item,
+                      )
+                    }
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </aside>
+
+          <section aria-label={`${currentCategoryMeta.label} designs`}>
+            <div className="nc-cat-toolbar">
+              <p>
+                {visibleTemplates.length}{" "}
+                {visibleTemplates.length === 1 ? "invitation" : "invitations"}
+              </p>
+              <div className="nc-cat-toolbar-actions">
+                <button
+                  type="button"
+                  className={showFavoritesOnly ? "is-active" : ""}
+                  aria-pressed={showFavoritesOnly}
+                  onClick={() => setShowFavoritesOnly((prev) => !prev)}
+                >
+                  Favorites (
+                  {
+                    categoryTemplates.filter((t) => favorites.includes(t.id))
+                      .length
+                  }
+                  )
+                </button>
+                <label className="visually-hidden" htmlFor={`sort-${category}`}>
+                  Sort invitations
+                </label>
+                <select
+                  id={`sort-${category}`}
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                >
+                  <option value="featured">Featured</option>
+                  <option value="title">Title (A–Z)</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                </select>
+              </div>
+            </div>
+
+            {visibleTemplates.length > 0 ? (
+              <div className="row g-4">
+                {visibleTemplates.map((template) => {
+                  const isFav = favorites.includes(template.id);
+                  return (
+                    <div
+                      key={template.id}
+                      className="col-12 col-md-6 col-xl-4 position-relative"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(template.id)}
+                        aria-label={`${isFav ? "Remove" : "Add"} ${template.title} ${isFav ? "from" : "to"} favorites`}
+                        aria-pressed={isFav}
+                        className={`nc-cat-fav-btn${isFav ? " is-favorite" : ""}`}
+                      >
+                        <Heart
+                          size={16}
+                          fill={isFav ? "currentColor" : "none"}
+                        />
+                      </button>
+                      <LiveInvitationGridCard
+                        template={template}
+                        showCategoryBadge={category === "all"}
+                        user={activeUser}
+                        isPurchased={purchasedIds.includes(template.id)}
+                        onOpenInteractive={(tpl) => {
+                          setPreviewTemplate(tpl);
+                          setPreviewSessionKey(`${tpl.id}-${Date.now()}`);
+                          setPreviewStartsEditing(false);
+                        }}
+                        onQuickDownloadClick={handleQuickDownloadFromGrid}
+                        onDeleteCustomCard={handleDeleteCustomCard}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center p-5 rounded-4 border bg-white text-muted">
+                <p className="mb-2">No invitations match these filters.</p>
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="btn btn-sm btn-link fw-semibold"
+                  style={{ color: "#9c3d36" }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+          </section>
         </div>
       </main>
 
