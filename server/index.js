@@ -314,7 +314,7 @@ app.post("/api/auth/register", async (request, response) => {
     response.status(400).json({ error: "Please enter a valid email address." });
     return;
   }
-  if (!normalizedPhone) {
+  if (phone && !normalizedPhone) {
     response.status(400).json({
       error: "Please enter a valid mobile number (e.g., +919876543210).",
     });
@@ -327,9 +327,11 @@ app.post("/api/auth/register", async (request, response) => {
     return;
   }
 
-  const existing = await users.findOne({
-    $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
-  });
+  const existing = await users.findOne(
+    normalizedPhone
+      ? { $or: [{ email: normalizedEmail }, { phone: normalizedPhone }] }
+      : { email: normalizedEmail },
+  );
   if (existing) {
     const conflictField =
       existing.email === normalizedEmail ? "email address" : "mobile number";
@@ -381,20 +383,15 @@ app.post("/api/auth/register", async (request, response) => {
   };
 
   try {
-    await Promise.all([
-      sendOtp("email", normalizedEmail),
-      sendOtp("sms", normalizedPhone),
-    ]);
+    await sendOtp("email", normalizedEmail);
   } catch (err) {
     await pendingRegistrations.deleteOne({ pendingId });
-    await otpCodes.deleteMany({
-      $or: [
-        { channel: "email", identifier: normalizedEmail },
-        { channel: "sms", identifier: normalizedPhone },
-      ],
+    await otpCodes.deleteOne({
+      channel: "email",
+      identifier: normalizedEmail,
     });
     response.status(503).json({
-      error: err?.message || "Could not deliver verification codes.",
+      error: err?.message || "Could not deliver the verification code.",
     });
     return;
   }
@@ -419,12 +416,7 @@ app.post("/api/auth/register/resend", async (request, response) => {
 
   const now = new Date();
   const existingCodes = await otpCodes
-    .find({
-      $or: [
-        { channel: "email", identifier: pending.email },
-        { channel: "sms", identifier: pending.phone },
-      ],
-    })
+    .find({ channel: "email", identifier: pending.email })
     .toArray();
   const cooldownCode = existingCodes.find(
     (record) =>
@@ -466,13 +458,10 @@ app.post("/api/auth/register/resend", async (request, response) => {
   };
 
   try {
-    await Promise.all([
-      resendOtp("email", pending.email),
-      resendOtp("sms", pending.phone),
-    ]);
+    await resendOtp("email", pending.email);
   } catch (err) {
     response.status(503).json({
-      error: err?.message || "Could not resend verification codes.",
+      error: err?.message || "Could not resend the verification code.",
     });
     return;
   }
@@ -487,10 +476,9 @@ app.post("/api/auth/register/resend", async (request, response) => {
 app.post("/api/auth/register/verify", async (request, response) => {
   const pendingId = String(request.body?.pendingId || "").trim();
   const emailOtp = String(request.body?.emailOtp || "").trim();
-  const smsOtp = String(request.body?.smsOtp || "").trim();
-  if (!pendingId || !/^\d{6}$/.test(emailOtp) || !/^\d{6}$/.test(smsOtp)) {
+  if (!pendingId || !/^\d{6}$/.test(emailOtp)) {
     response.status(400).json({
-      error: "Enter the 6-digit email and mobile verification codes.",
+      error: "Enter the 6-digit email verification code.",
     });
     return;
   }
@@ -507,15 +495,9 @@ app.post("/api/auth/register/verify", async (request, response) => {
     channel: "email",
     identifier: pending.email,
   });
-  const smsRecord = await otpCodes.findOne({
-    channel: "sms",
-    identifier: pending.phone,
-  });
   if (
     !emailRecord ||
-    !smsRecord ||
-    new Date(emailRecord.expiresAt).getTime() < Date.now() ||
-    new Date(smsRecord.expiresAt).getTime() < Date.now()
+    new Date(emailRecord.expiresAt).getTime() < Date.now()
   ) {
     response.status(400).json({
       error: "A verification code expired. Please resend the codes.",
@@ -523,12 +505,9 @@ app.post("/api/auth/register/verify", async (request, response) => {
     return;
   }
 
-  if (
-    (emailRecord.attempts || 0) >= 5 ||
-    (smsRecord.attempts || 0) >= 5
-  ) {
+  if ((emailRecord.attempts || 0) >= 5) {
     response.status(429).json({
-      error: "Too many failed attempts. Please resend the verification codes.",
+      error: "Too many failed attempts. Please resend the verification code.",
     });
     return;
   }
@@ -541,18 +520,7 @@ app.post("/api/auth/register/verify", async (request, response) => {
     response.status(401).json({ error: "Incorrect email verification code." });
     return;
   }
-  if (!verifyOtpHash("sms", pending.phone, smsOtp, smsRecord.otpHash)) {
-    await otpCodes.updateOne(
-      { channel: "sms", identifier: pending.phone },
-      { $inc: { attempts: 1 } },
-    );
-    response.status(401).json({ error: "Incorrect mobile verification code." });
-    return;
-  }
-
-  const existing = await users.findOne({
-    $or: [{ email: pending.email }, { phone: pending.phone }],
-  });
+  const existing = await users.findOne({ email: pending.email });
   if (existing) {
     response.status(409).json({
       error: "An account with this email or mobile number already exists.",
@@ -563,9 +531,9 @@ app.post("/api/auth/register/verify", async (request, response) => {
   const now = new Date();
   const newUser = {
     email: pending.email,
-    phone: pending.phone,
+    phone: pending.phone || "",
     emailVerified: true,
-    phoneVerified: true,
+    phoneVerified: false,
     name: pending.name,
     passwordHash: pending.passwordHash,
     authProvider: "password",
@@ -580,11 +548,9 @@ app.post("/api/auth/register/verify", async (request, response) => {
   };
   await users.insertOne(newUser);
   await pendingRegistrations.deleteOne({ pendingId });
-  await otpCodes.deleteMany({
-    $or: [
-      { channel: "email", identifier: pending.email },
-      { channel: "sms", identifier: pending.phone },
-    ],
+  await otpCodes.deleteOne({
+    channel: "email",
+    identifier: pending.email,
   });
   const safeUser = sanitizeUser(newUser);
   const token = createAuthToken(safeUser);

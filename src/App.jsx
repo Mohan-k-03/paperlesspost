@@ -603,7 +603,6 @@ export default function App() {
   const [registrationPending, setRegistrationPending] = useState(null);
   const [registrationCodes, setRegistrationCodes] = useState({
     emailOtp: "",
-    smsOtp: "",
   });
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [pendingCheckoutAction, setPendingCheckoutAction] = useState(null);
@@ -873,10 +872,6 @@ export default function App() {
         setLoginError("Email address is required to create an account.");
         return;
       }
-      if (!loginForm.phone.trim()) {
-        setLoginError("Mobile number is required to create an account.");
-        return;
-      }
       if (!loginForm.password.trim()) {
         setLoginError("Please create a password (at least 6 characters).");
         return;
@@ -892,14 +887,14 @@ export default function App() {
         const result = await registerUser({
               name: loginForm.name.trim(),
               email: loginForm.email.trim(),
-              phone: loginForm.phone.trim(),
+              phone: "",
               password: loginForm.password,
               wantsCreator: loginForm.wantsCreator,
               studioName: loginForm.studioName,
             });
         if (result?.pendingId) {
           setRegistrationPending(result);
-          setRegistrationCodes({ emailOtp: "", smsOtp: "" });
+          setRegistrationCodes({ emailOtp: "" });
           setAuthMode("register-verify");
           setLoginError("");
           return;
@@ -921,11 +916,8 @@ export default function App() {
   const handleVerifyRegistration = async (e) => {
     e.preventDefault();
     setLoginError("");
-    if (
-      !/^\d{6}$/.test(registrationCodes.emailOtp) ||
-      !/^\d{6}$/.test(registrationCodes.smsOtp)
-    ) {
-      setLoginError("Enter both 6-digit verification codes.");
+    if (!/^\d{6}$/.test(registrationCodes.emailOtp)) {
+      setLoginError("Enter the 6-digit email verification code.");
       return;
     }
     setAuthBusy(true);
@@ -933,7 +925,6 @@ export default function App() {
       const result = await verifyRegistrationCodes({
         pendingId: registrationPending.pendingId,
         emailOtp: registrationCodes.emailOtp,
-        smsOtp: registrationCodes.smsOtp,
       });
       if (result?.user) {
         setRegistrationPending(null);
@@ -952,8 +943,8 @@ export default function App() {
     try {
       await resendRegistrationCodes(registrationPending.pendingId);
       setLoginError("");
-      setRegistrationCodes({ emailOtp: "", smsOtp: "" });
-      setOtpSentInfo({ identifier: "email and mobile" });
+      setRegistrationCodes({ emailOtp: "" });
+      setOtpSentInfo({ identifier: "email" });
     } catch (err) {
       setLoginError(err?.message || "Could not resend codes.");
     } finally {
@@ -3118,9 +3109,9 @@ export default function App() {
                           style={{ color: "rgba(250, 246, 240, 0.78)" }}
                         >
                           {authMode === "register"
-                            ? "Email & mobile required, or use Google + mobile."
+                            ? "Enter your email address. We will verify it with a one-time code."
                             : authMode === "register-verify"
-                              ? "Enter the codes sent to your email and mobile."
+                              ? "Enter the verification code sent to your email."
                             : authMode === "otp"
                               ? "Verify with a 6-digit code."
                               : authMode === "complete-phone"
@@ -3171,8 +3162,7 @@ export default function App() {
                             border: "1px solid rgba(230, 199, 126, 0.35)",
                           }}
                         >
-                          Codes sent to <strong>{registrationPending?.email}</strong>{" "}
-                          and <strong>{registrationPending?.phone}</strong>.
+                          Code sent to <strong>{registrationPending?.email}</strong>.
                         </div>
                         {otpSentInfo && (
                           <div
@@ -3182,19 +3172,14 @@ export default function App() {
                               border: "1px solid rgba(34, 197, 94, 0.45)",
                             }}
                           >
-                            New verification codes sent to your email and mobile.
+                            A new verification code was sent to your email.
                           </div>
                         )}
                         {[
                           {
                             key: "emailOtp",
-                            label: "Email code",
+                            label: "Email verification code",
                             icon: "bi-envelope",
-                          },
-                          {
-                            key: "smsOtp",
-                            label: "Mobile code",
-                            icon: "bi-phone",
                           },
                         ].map((field) => (
                           <div className="mb-3" key={field.key}>
@@ -3248,7 +3233,7 @@ export default function App() {
                           onClick={handleResendRegistrationCodes}
                           className="btn btn-link btn-sm w-100 text-white"
                         >
-                          Resend email & mobile codes
+                          Resend email verification code
                         </button>
                       </form>
                     ) : authMode === "complete-phone" ? (
@@ -3333,12 +3318,6 @@ export default function App() {
                               label: "Email OTP",
                               icon: "bi-envelope",
                               ready: otpStatus.emailConfigured,
-                            },
-                            {
-                              id: "sms",
-                              label: "Mobile OTP",
-                              icon: "bi-phone",
-                              ready: otpStatus.smsConfigured,
                             },
                           ].map((ch) => (
                             <button
@@ -3553,29 +3532,6 @@ export default function App() {
                             className="form-control noel-glass-input"
                           />
                         </div>
-
-                        {authMode === "register" && (
-                          <div className="mb-2">
-                            <label
-                              className="form-label small mb-1"
-                              style={{ color: "rgba(250,246,240,0.88)" }}
-                            >
-                              Mobile number *
-                            </label>
-                            <input
-                              type="tel"
-                              value={loginForm.phone}
-                              onChange={(e) =>
-                                setLoginForm({
-                                  ...loginForm,
-                                  phone: e.target.value,
-                                })
-                              }
-                              placeholder="+919876543210"
-                              className="form-control noel-glass-input"
-                            />
-                          </div>
-                        )}
 
                         <div className="mb-3">
                           <label
@@ -3793,7 +3749,7 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="row g-2 mb-3">
-                            <div className="col-4">
+                            <div className="col-6">
                               <button
                                 type="button"
                                 disabled={authBusy}
@@ -3839,29 +3795,7 @@ export default function App() {
                                 </svg>
                               </button>
                             </div>
-                            <div className="col-4">
-                              <button
-                                type="button"
-                                disabled={authBusy}
-                                title="Mobile SMS OTP"
-                                aria-label="Sign in with Mobile OTP"
-                                onClick={() => {
-                                  setAuthMode("otp");
-                                  setOtpForm((p) => ({
-                                    ...p,
-                                    channel: "sms",
-                                    identifier: "",
-                                    otp: "",
-                                  }));
-                                  setOtpSentInfo(null);
-                                  setLoginError("");
-                                }}
-                                className="btn w-100 noel-glass-icon-btn"
-                              >
-                                <i className="bi bi-phone fs-5" />
-                              </button>
-                            </div>
-                            <div className="col-4">
+                            <div className="col-6">
                               <button
                                 type="button"
                                 disabled={authBusy}
