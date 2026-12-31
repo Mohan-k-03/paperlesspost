@@ -578,24 +578,64 @@ export async function exportCompositeAssetToVideo({
     ambientEffect,
   );
 
+  // Measure and wrap text lines so we can keep text safely inside the card
+  const getWrappedLines = (ctx, text, maxWidthPx) => {
+    const rawLines = String(text || "").split("\n");
+    const wrapped = [];
+    for (const rawLine of rawLines) {
+      const words = rawLine.split(" ");
+      let current = "";
+      for (const word of words) {
+        const candidate = current ? `${current} ${word}` : word;
+        if (ctx.measureText(candidate).width > maxWidthPx && current) {
+          wrapped.push(current);
+          current = word;
+        } else {
+          current = candidate;
+        }
+      }
+      if (current) wrapped.push(current);
+    }
+    return wrapped;
+  };
+
   const drawCardAtRect = (cx, cy, cw, ch, timeSec, zoomAmount = 0) => {
     const scaleFactor = cw / 450;
+    const cornerRadius = isVertical ? 22 : 0;
+
+    // Gentle whole-card scale instead of cropping artwork/text at the edges
+    const cardScale = isVertical ? 1 + Math.min(0.02, zoomAmount * 0.35) : 1;
+    const centerX = cx + cw / 2;
+    const centerY = cy + ch / 2;
 
     ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
-    ctx.shadowBlur = includeEnvelope || isVertical ? 36 : 0;
-    ctx.shadowOffsetY = includeEnvelope || isVertical ? 14 : 0;
+    if (cardScale !== 1) {
+      ctx.translate(centerX, centerY);
+      ctx.scale(cardScale, cardScale);
+      ctx.translate(-centerX, -centerY);
+    }
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.48)";
+    ctx.shadowBlur = includeEnvelope || isVertical ? 40 : 0;
+    ctx.shadowOffsetY = includeEnvelope || isVertical ? 16 : 0;
     ctx.fillStyle = "#FFFDF9";
-    ctx.fillRect(cx, cy, cw, ch);
+    ctx.beginPath();
+    if (cornerRadius > 0) ctx.roundRect(cx, cy, cw, ch, cornerRadius);
+    else ctx.rect(cx, cy, cw, ch);
+    ctx.fill();
     ctx.restore();
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(cx, cy, cw, ch);
+    if (cornerRadius > 0) ctx.roundRect(cx, cy, cw, ch, cornerRadius);
+    else ctx.rect(cx, cy, cw, ch);
     ctx.clip();
 
     if (bgImg) {
-      drawCoverImage(ctx, bgImg, cx, cy, cw, ch, 1 + zoomAmount);
+      // Never crop baked-in text on 9:16 Reels; draw crisp full artwork
+      const bgZoom = isVertical ? 1 : 1 + zoomAmount;
+      drawCoverImage(ctx, bgImg, cx, cy, cw, ch, bgZoom);
     } else {
       ctx.fillStyle = "#FAF6F0";
       ctx.fillRect(cx, cy, cw, ch);
@@ -648,6 +688,7 @@ export async function exportCompositeAssetToVideo({
     }
 
     const textBaseStart = includeEnvelope ? 2.9 : 0.28;
+    const edgePad = Math.round(ch * 0.032);
     visibleZones.forEach((zone, index) => {
       const rawText = zone.uppercase
         ? String(zone.value || "").toUpperCase()
@@ -673,13 +714,38 @@ export async function exportCompositeAssetToVideo({
       ctx.textBaseline = "middle";
 
       const xPx = cx + (zone.x / 100) * cw;
-      const yPx = cy + (zone.y / 100) * ch + offsetYRatio * ch;
       const maxWPx = ((zone.maxWidth || 80) / 100) * cw;
       const lineHeightPx = Math.round(scaledPx * 1.25);
+      const lines = getWrappedLines(ctx, rawText, maxWPx);
+      const halfBlockH = (lines.length * lineHeightPx) / 2;
+      const rawCenterY = cy + (zone.y / 100) * ch + offsetYRatio * ch;
+      const minCenterY = cy + edgePad + halfBlockH;
+      const maxCenterY = cy + ch - edgePad - halfBlockH;
+      const clampedCenterY =
+        minCenterY <= maxCenterY
+          ? Math.max(minCenterY, Math.min(maxCenterY, rawCenterY))
+          : cy + ch / 2;
 
-      drawWrappedText(ctx, rawText, xPx, yPx, maxWPx, lineHeightPx);
+      let lineY = clampedCenterY - halfBlockH + lineHeightPx / 2;
+      for (const line of lines) {
+        ctx.fillText(line, xPx, lineY);
+        lineY += lineHeightPx;
+      }
       ctx.restore();
     });
+
+    ctx.restore();
+
+    // Draw crisp gold hairline frame OUTSIDE the card so edges never clip text
+    if (isVertical) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(230, 199, 126, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(cx - 4, cy - 4, cw + 8, ch + 8, cornerRadius + 4);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.restore();
   };
@@ -785,23 +851,14 @@ export async function exportCompositeAssetToVideo({
       drawCardAtRect(finalCardX, finalCardY, finalCardW, finalCardH, t, zoom);
     }
 
-    // Subtle hairline gold border + brand mark on 9:16 Reels/Status format
+    // Brand mark on 9:16 Reels/Status format
     if (isVertical) {
       ctx.save();
-      ctx.strokeStyle = "rgba(230, 199, 126, 0.45)";
-      ctx.lineWidth = 3;
-      if (!includeEnvelope || t > 3.1) {
-        const frameAlpha = includeEnvelope
-          ? easeOutCubic((t - 3.1) / 0.6)
-          : 1;
-        ctx.globalAlpha = frameAlpha;
-        ctx.strokeRect(finalCardX, finalCardY, finalCardW, finalCardH);
-      }
-      ctx.globalAlpha = 0.8;
+      ctx.globalAlpha = 0.82;
       ctx.font = "600 22px 'Plus Jakarta Sans', Georgia, sans-serif";
       ctx.fillStyle = "#E6C77E";
       ctx.textAlign = "center";
-      ctx.fillText("NOEL & CO. ATELIER", width / 2, height - 86);
+      ctx.fillText("NOEL & CO. ATELIER", width / 2, height - 96);
       ctx.restore();
     }
 
