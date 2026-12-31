@@ -19,6 +19,10 @@ import {
   exportCompositeAssetToVideo,
 } from "./videoExporter.js";
 import {
+  getCloudinaryDownloadUrl,
+  getCloudinaryVideoThumbnail,
+} from "./cloudinary.js";
+import {
   Sparkles,
   Check,
   X,
@@ -2228,6 +2232,21 @@ const LiveInvitationGridCard = ({
             </span>
 
             <div className="d-flex align-items-center gap-2">
+              {template.videoSrc && (
+                <span
+                  className="badge rounded-pill d-inline-flex align-items-center gap-1"
+                  style={{
+                    backgroundColor: "#8B2635",
+                    color: "#FAF7F2",
+                    fontSize: "0.62rem",
+                    letterSpacing: "0.08em",
+                  }}
+                >
+                  <Film size={10} />
+                  VIDEO
+                </span>
+              )}
+
               {showCategoryBadge && categoryInfo && (
                 <span className="badge rounded-pill nc-category-chip">
                   {categoryInfo.label}
@@ -2737,6 +2756,35 @@ const FullInteractivePreviewModal = ({
     const slug = String(template?.title || "noel-invitation")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-");
+
+    // Ready-made Cloudinary / hosted video invitations download directly
+    if (template?.videoSrc) {
+      try {
+        const directUrl = getCloudinaryDownloadUrl(template.videoSrc);
+        const link = document.createElement("a");
+        link.href = directUrl;
+        link.download = `${slug}.mp4`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setShareFeedback({
+          status: "success",
+          message: `Downloading video: ${slug}.mp4`,
+        });
+      } catch (err) {
+        setShareFeedback({
+          status: "error",
+          message: err?.message || "Could not start video download.",
+        });
+      } finally {
+        setIsExporting(false);
+        setVideoProgress(0);
+      }
+      return;
+    }
 
     let exportAssetUrl = assetUrl;
     if (template?.id && getAuthToken() && assetUrl === template.assetUrl) {
@@ -4045,25 +4093,39 @@ const FullInteractivePreviewModal = ({
                 </button>
               </div>
 
-              {/* 3:4 Print-Proportional Live Invitation Card */}
+              {/* 3:4 Print-Proportional Live Invitation Card or Hosted Cloudinary Video */}
               <div
                 className="w-100 rounded-4 overflow-hidden shadow-lg"
-                style={{ maxWidth: "420px", aspectRatio: "3 / 4" }}
+                style={{ maxWidth: "420px", aspectRatio: "3 / 4", backgroundColor: "#140b08" }}
               >
-                <LayeredAssetCard
-                  assetUrl={assetUrl}
-                  textZones={zones}
-                  photoSlot={template?.photoSlot}
-                  customPhotoUrl={customPhotoUrl}
-                  bwFilter={bwFilter}
-                  showWatermark={!isPurchased}
-                  activeZoneId={showCustomizer ? activeZoneId : null}
-                  onSelectZone={(zId) => {
-                    setShowCustomizer(true);
-                    setEditorTab("text");
-                    setActiveZoneId(zId);
-                  }}
-                />
+                {template?.videoSrc ? (
+                  <video
+                    src={template.videoSrc}
+                    poster={
+                      getCloudinaryVideoThumbnail(template.videoSrc) || assetUrl
+                    }
+                    controls
+                    playsInline
+                    loop
+                    className="w-100 h-100"
+                    style={{ objectFit: "cover", display: "block" }}
+                  />
+                ) : (
+                  <LayeredAssetCard
+                    assetUrl={assetUrl}
+                    textZones={zones}
+                    photoSlot={template?.photoSlot}
+                    customPhotoUrl={customPhotoUrl}
+                    bwFilter={bwFilter}
+                    showWatermark={!isPurchased}
+                    activeZoneId={showCustomizer ? activeZoneId : null}
+                    onSelectZone={(zId) => {
+                      setShowCustomizer(true);
+                      setEditorTab("text");
+                      setActiveZoneId(zId);
+                    }}
+                  />
+                )}
               </div>
             </div>
           </article>
@@ -4441,6 +4503,7 @@ const AddAssetTemplateModal = ({
   const [sealText, setSealText] = useState("N&C");
   const [customAssetUrl, setCustomAssetUrl] = useState("");
   const [originalAssetUrl, setOriginalAssetUrl] = useState("");
+  const [videoSrc, setVideoSrc] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(true);
   const [headlineText, setHeadlineText] = useState("You're Invited!");
   const [dateTimeText, setDateTimeText] = useState(
@@ -4460,6 +4523,7 @@ const AddAssetTemplateModal = ({
     setSealText("N&C");
     setCustomAssetUrl("");
     setOriginalAssetUrl("");
+    setVideoSrc("");
     setRightsConfirmed(true);
     setHeadlineText("You're Invited!");
     setDateTimeText("Saturday, Dec 20 • 7:00 PM");
@@ -4511,6 +4575,8 @@ const AddAssetTemplateModal = ({
                 buildKidsStaticAsset({})
               : buildHolidayStaticAsset({});
 
+    const cleanVideoSrc = videoSrc.trim();
+    const autoPoster = getCloudinaryVideoThumbnail(cleanVideoSrc);
     setErrorMsg("");
     setIsSaving(true);
     try {
@@ -4518,14 +4584,20 @@ const AddAssetTemplateModal = ({
         category,
         price: Math.max(0, Number(price) || 149),
         title: title.trim(),
-        editionLabel: "Custom Static Asset",
-        description:
-          "Custom static artwork template paired with live 3D envelope reveal and editable text overlays.",
-        tags: ["Custom Asset", "1080×1440 PNG"],
+        editionLabel: cleanVideoSrc
+          ? "Cloudinary Video Suite"
+          : "Custom Static Asset",
+        description: cleanVideoSrc
+          ? "Ready-made MP4 video invitation hosted on Cloudinary with live envelope reveal."
+          : "Custom static artwork template paired with live 3D envelope reveal and editable text overlays.",
+        tags: cleanVideoSrc
+          ? ["Video Invitation", "Cloudinary MP4"]
+          : ["Custom Asset", "1080×1440 PNG"],
         defaultEnvelopeId: envelopeId,
         defaultSealText: sealText.trim() || "N&C",
-        assetUrl: customAssetUrl.trim() || fallbackAsset,
+        assetUrl: customAssetUrl.trim() || autoPoster || fallbackAsset,
         originalAssetUrl: originalAssetUrl.trim(),
+        videoSrc: cleanVideoSrc,
         rightsConfirmed,
         textZones: [
           {
@@ -4682,6 +4754,23 @@ const AddAssetTemplateModal = ({
                 placeholder="Or paste /templates/my-card.png"
                 className="form-control form-control-sm nc-input-ivory"
               />
+            </div>
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label nc-micro-label text-dark">
+              Cloudinary Video URL (optional .mp4)
+            </label>
+            <input
+              type="url"
+              value={videoSrc}
+              onChange={(e) => setVideoSrc(e.target.value)}
+              placeholder="https://res.cloudinary.com/<cloud>/video/upload/.../invite.mp4"
+              className="form-control form-control-sm nc-input-ivory"
+            />
+            <div className="form-text" style={{ fontSize: "0.7rem" }}>
+              Upload your .mp4 to Cloudinary and paste the URL here. A poster
+              thumbnail is generated automatically if no image is uploaded.
             </div>
           </div>
 
