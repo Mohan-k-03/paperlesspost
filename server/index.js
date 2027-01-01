@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import express from "express";
 import { MongoClient, ObjectId } from "mongodb";
@@ -1201,8 +1202,16 @@ async function handleUpsertDesign(slotId, request, response, createdStatus = 200
 
   const now = new Date();
   const nextStatus = isAdmin ? "approved" : "pending";
+  const resolvedDesignerName =
+    validation.value.designerName ||
+    existing?.designerName ||
+    (validation.value.isBuiltIn
+      ? "Noel & Co."
+      : request.authUser.studioName || request.authUser.name || "Noel & Co.");
+
   const recordFields = {
     ...validation.value,
+    designerName: resolvedDesignerName,
     ownerEmail: existing?.ownerEmail || actorKey,
     ownerName: existing?.ownerName || request.authUser.name,
     status: nextStatus,
@@ -1233,6 +1242,54 @@ async function handleUpsertDesign(slotId, request, response, createdStatus = 200
 
   response.status(createdStatus).json(savedDesign);
 }
+
+app.get("/api/media/cloudinary/status", (_request, response) => {
+  const cloudName = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+  const apiKey = String(process.env.CLOUDINARY_API_KEY || "").trim();
+  const apiSecret = String(process.env.CLOUDINARY_API_SECRET || "").trim();
+  response.json({
+    configured: Boolean(cloudName && apiKey && apiSecret),
+    cloudName: cloudName || "",
+  });
+});
+
+app.post("/api/media/cloudinary/signature", requireAuth, (request, response) => {
+  const cloudName = String(process.env.CLOUDINARY_CLOUD_NAME || "").trim();
+  const apiKey = String(process.env.CLOUDINARY_API_KEY || "").trim();
+  const apiSecret = String(process.env.CLOUDINARY_API_SECRET || "").trim();
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    response.status(501).json({
+      error:
+        "Signed Cloudinary upload is not configured. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to .env (or set VITE_CLOUDINARY_UPLOAD_PRESET).",
+    });
+    return;
+  }
+
+  const rawCategory = String(request.body?.category || "general")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+  const resourceType =
+    String(request.body?.resourceType || "image").toLowerCase() === "video"
+      ? "video"
+      : "image";
+  const folder = `noel-and-co/designs/${rawCategory || "general"}`;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+  const signature = createHash("sha1")
+    .update(`${paramsToSign}${apiSecret}`)
+    .digest("hex");
+
+  response.json({
+    cloudName,
+    apiKey,
+    folder,
+    resourceType,
+    timestamp,
+    signature,
+  });
+});
 
 app.post("/api/designs", requireAuth, async (request, response) => {
   const body = request.body || {};

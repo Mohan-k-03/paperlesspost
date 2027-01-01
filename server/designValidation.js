@@ -235,6 +235,22 @@ export function validateDesign(slotId, body) {
     return { error: "Video URL must use http or https." };
   }
 
+  const designerName =
+    body.designerName === undefined
+      ? body.designer === undefined
+        ? ""
+        : body.designer
+      : body.designerName;
+  if (!isText(designerName, 80, { allowEmpty: true })) {
+    return { error: "Designer name must be 80 characters or fewer." };
+  }
+
+  const cloudinaryPublicId =
+    body.cloudinaryPublicId === undefined ? "" : body.cloudinaryPublicId;
+  if (!isText(cloudinaryPublicId, 240, { allowEmpty: true })) {
+    return { error: "Cloudinary public ID must be 240 characters or fewer." };
+  }
+
   const price = body.price === undefined ? 149 : Number(body.price);
   if (!Number.isFinite(price) || price < 0) {
     return { error: "Price must be a non-negative number." };
@@ -322,6 +338,8 @@ export function validateDesign(slotId, body) {
       accentColor,
       sealColor,
       videoSrc: videoSrc.trim(),
+      designerName: designerName.trim(),
+      cloudinaryPublicId: cloudinaryPublicId.trim(),
     },
   };
 }

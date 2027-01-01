@@ -6,6 +6,7 @@ import {
   fetchOriginalDesignAsset,
   getAuthToken,
   reportDesign,
+  requestCloudinarySignature,
   saveInvitationDesign,
   seedInvitationDesigns,
   fetchUserPurchases,
@@ -21,6 +22,8 @@ import {
 import {
   getCloudinaryDownloadUrl,
   getCloudinaryVideoThumbnail,
+  parseTagInput,
+  uploadMediaToCloudinary,
 } from "./cloudinary.js";
 import {
   Sparkles,
@@ -2212,9 +2215,11 @@ const LiveInvitationGridCard = ({
   onOpenInteractive,
   onQuickDownloadClick,
   onDeleteCustomCard,
+  onFilterByDesigner,
 }) => {
   const categoryInfo = CATEGORY_META[template.category];
   const price = Number(template.price ?? 149);
+  const designerLabel = getTemplateDesigner(template);
 
   return (
     <article className="card h-100 rounded-4 shadow-sm overflow-hidden nc-template-card">
@@ -2266,9 +2271,26 @@ const LiveInvitationGridCard = ({
             </div>
           </div>
 
-          <h3 className="nc-font-serif fs-4 fw-semibold text-dark mb-2 lh-sm">
+          <h3 className="nc-font-serif fs-4 fw-semibold text-dark mb-1 lh-sm">
             {template.title}
           </h3>
+
+          <div className="mb-2" style={{ fontSize: "0.75rem", color: "#766a61" }}>
+            by{" "}
+            <button
+              type="button"
+              onClick={() => onFilterByDesigner?.(designerLabel)}
+              className="btn btn-link btn-sm p-0 border-0 align-baseline fw-semibold"
+              style={{
+                fontSize: "0.75rem",
+                color: "#8B2635",
+                textDecoration: "underline",
+                textUnderlineOffset: "2px",
+              }}
+            >
+              {designerLabel}
+            </button>
+          </div>
 
           <p className="small mb-3 nc-muted-copy">{template.description}</p>
 
@@ -4491,6 +4513,7 @@ const DemoPaymentModal = ({
 const AddAssetTemplateModal = ({
   isOpen,
   defaultCategory = "holiday",
+  user = null,
   onClose,
   onSaveDesign,
 }) => {
@@ -4498,12 +4521,19 @@ const AddAssetTemplateModal = ({
     defaultCategory === "all" ? "holiday" : defaultCategory,
   );
   const [title, setTitle] = useState("");
+  const [designerName, setDesignerName] = useState("");
+  const [editionLabel, setEditionLabel] = useState("");
+  const [description, setDescription] = useState("");
+  const [tagsText, setTagsText] = useState("");
   const [price, setPrice] = useState("149");
   const [envelopeId, setEnvelopeId] = useState("pine");
   const [sealText, setSealText] = useState("N&C");
   const [customAssetUrl, setCustomAssetUrl] = useState("");
   const [originalAssetUrl, setOriginalAssetUrl] = useState("");
   const [videoSrc, setVideoSrc] = useState("");
+  const [cloudinaryPublicId, setCloudinaryPublicId] = useState("");
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(true);
   const [headlineText, setHeadlineText] = useState("You're Invited!");
   const [dateTimeText, setDateTimeText] = useState(
@@ -4518,12 +4548,19 @@ const AddAssetTemplateModal = ({
     if (!isOpen) return;
     setCategory(defaultCategory === "all" ? "holiday" : defaultCategory);
     setTitle("");
+    setDesignerName(user?.studioName || user?.name || "Noel & Co.");
+    setEditionLabel("");
+    setDescription("");
+    setTagsText("");
     setPrice("149");
     setEnvelopeId("pine");
     setSealText("N&C");
     setCustomAssetUrl("");
     setOriginalAssetUrl("");
     setVideoSrc("");
+    setCloudinaryPublicId("");
+    setIsUploadingMedia(false);
+    setUploadStatus("");
     setRightsConfirmed(true);
     setHeadlineText("You're Invited!");
     setDateTimeText("Saturday, Dec 20 • 7:00 PM");
@@ -4531,31 +4568,80 @@ const AddAssetTemplateModal = ({
     setTextColor("#1C1917");
     setErrorMsg("");
     setIsSaving(false);
-  }, [isOpen, defaultCategory]);
+  }, [isOpen, defaultCategory, user?.studioName, user?.name]);
 
   if (!isOpen) return null;
 
-  const handleAssetFileUpload = (e) => {
+  const handleAssetFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      setErrorMsg("Please choose an image smaller than 3 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCustomAssetUrl(reader.result);
-        setErrorMsg("");
+    setErrorMsg("");
+    setUploadStatus("Uploading image to Cloudinary...");
+    setIsUploadingMedia(true);
+    try {
+      const uploaded = await uploadMediaToCloudinary(file, {
+        category,
+        requestSignature: requestCloudinarySignature,
+      });
+      setCustomAssetUrl(uploaded.secureUrl);
+      setCloudinaryPublicId(uploaded.publicId || "");
+      setUploadStatus("Image uploaded to Cloudinary.");
+    } catch {
+      // Fallback to local data URI for small images if Cloudinary env isn't set yet
+      if (file.size <= 3 * 1024 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            setCustomAssetUrl(reader.result);
+            setUploadStatus("Loaded locally (configure Cloudinary .env to host in cloud).");
+          }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        setUploadStatus("");
+        setErrorMsg("Configure Cloudinary in .env to upload images larger than 3 MB.");
       }
-    };
-    reader.readAsDataURL(file);
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  };
+
+  const handleVideoFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg("");
+    setUploadStatus("Uploading video to Cloudinary...");
+    setIsUploadingMedia(true);
+    try {
+      const uploaded = await uploadMediaToCloudinary(file, {
+        category,
+        requestSignature: requestCloudinarySignature,
+      });
+      setVideoSrc(uploaded.secureUrl);
+      setCloudinaryPublicId(uploaded.publicId || "");
+      if (!customAssetUrl && uploaded.posterUrl) {
+        setCustomAssetUrl(uploaded.posterUrl);
+      }
+      setUploadStatus("Video uploaded to Cloudinary! Poster generated automatically.");
+    } catch (err) {
+      setUploadStatus("");
+      setErrorMsg(
+        err?.message ||
+          "Could not upload video. Configure Cloudinary in .env or paste a Cloudinary URL.",
+      );
+    } finally {
+      setIsUploadingMedia(false);
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
       setErrorMsg("Please enter a template title.");
+      return;
+    }
+    if (!designerName.trim()) {
+      setErrorMsg("Please enter the Designer / Studio name.");
       return;
     }
     if (!rightsConfirmed) {
@@ -4577,6 +4663,15 @@ const AddAssetTemplateModal = ({
 
     const cleanVideoSrc = videoSrc.trim();
     const autoPoster = getCloudinaryVideoThumbnail(cleanVideoSrc);
+    const parsedTags = parseTagInput(tagsText);
+    const defaultFormatTag = cleanVideoSrc ? "Cloudinary MP4" : "1080×1440 PNG";
+    const finalTags =
+      parsedTags.length > 0
+        ? Array.from(new Set([...parsedTags, defaultFormatTag])).slice(0, 8)
+        : cleanVideoSrc
+          ? ["Video Invitation", "Cloudinary MP4"]
+          : ["Custom Asset", "1080×1440 PNG"];
+
     setErrorMsg("");
     setIsSaving(true);
     try {
@@ -4584,20 +4679,22 @@ const AddAssetTemplateModal = ({
         category,
         price: Math.max(0, Number(price) || 149),
         title: title.trim(),
-        editionLabel: cleanVideoSrc
-          ? "Cloudinary Video Suite"
-          : "Custom Static Asset",
-        description: cleanVideoSrc
-          ? "Ready-made MP4 video invitation hosted on Cloudinary with live envelope reveal."
-          : "Custom static artwork template paired with live 3D envelope reveal and editable text overlays.",
-        tags: cleanVideoSrc
-          ? ["Video Invitation", "Cloudinary MP4"]
-          : ["Custom Asset", "1080×1440 PNG"],
+        designerName: designerName.trim(),
+        editionLabel:
+          editionLabel.trim() ||
+          (cleanVideoSrc ? "Cloudinary Video Suite" : "Custom Static Asset"),
+        description:
+          description.trim() ||
+          (cleanVideoSrc
+            ? "Ready-made MP4 video invitation hosted on Cloudinary with live envelope reveal."
+            : "Custom static artwork template paired with live 3D envelope reveal and editable text overlays."),
+        tags: finalTags,
         defaultEnvelopeId: envelopeId,
         defaultSealText: sealText.trim() || "N&C",
         assetUrl: customAssetUrl.trim() || autoPoster || fallbackAsset,
         originalAssetUrl: originalAssetUrl.trim(),
         videoSrc: cleanVideoSrc,
+        cloudinaryPublicId: cloudinaryPublicId.trim(),
         rightsConfirmed,
         textZones: [
           {
@@ -4757,21 +4854,100 @@ const AddAssetTemplateModal = ({
             </div>
           </div>
 
+          <div className="row g-2 mb-3">
+            <div className="col-sm-6">
+              <label className="form-label nc-micro-label text-dark">
+                Designer / Studio Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={designerName}
+                onChange={(e) => setDesignerName(e.target.value)}
+                placeholder="e.g., Noel & Co. or Clara Vance Paperie"
+                className="form-control form-control-sm nc-input-ivory"
+              />
+            </div>
+            <div className="col-sm-6">
+              <label className="form-label nc-micro-label text-dark">
+                Edition Label (Card Eyebrow)
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={editionLabel}
+                onChange={(e) => setEditionLabel(e.target.value)}
+                placeholder="e.g., IVORY LINEN CAMEO"
+                className="form-control form-control-sm nc-input-ivory"
+              />
+            </div>
+          </div>
+
           <div className="mb-3">
             <label className="form-label nc-micro-label text-dark">
-              Cloudinary Video URL (optional .mp4)
+              Card Description
             </label>
-            <input
-              type="url"
-              value={videoSrc}
-              onChange={(e) => setVideoSrc(e.target.value)}
-              placeholder="https://res.cloudinary.com/<cloud>/video/upload/.../invite.mp4"
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description shown under the title (e.g., Scalloped-corner cotton asset with double debossed border)."
               className="form-control form-control-sm nc-input-ivory"
             />
-            <div className="form-text" style={{ fontSize: "0.7rem" }}>
-              Upload your .mp4 to Cloudinary and paste the URL here. A poster
-              thumbnail is generated automatically if no image is uploaded.
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label nc-micro-label text-dark">
+              Tags (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="e.g., Classic Wedding, Photo Cameo, Gold Foil"
+              className="form-control form-control-sm nc-input-ivory"
+            />
+          </div>
+
+          <div className="mb-3">
+            <label className="form-label nc-micro-label text-dark">
+              Cloudinary Video (.mp4) — Upload or Paste URL
+            </label>
+            <div className="d-flex gap-2">
+              <label
+                className={`btn btn-sm nc-btn-outline-pine mb-0 flex-shrink-0${
+                  isUploadingMedia ? " disabled" : ""
+                }`}
+              >
+                <Film size={13} className="me-1" />
+                Upload Video
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  disabled={isUploadingMedia}
+                  onChange={handleVideoFileUpload}
+                  className="d-none"
+                />
+              </label>
+              <input
+                type="url"
+                value={videoSrc}
+                onChange={(e) => setVideoSrc(e.target.value)}
+                placeholder="https://res.cloudinary.com/<cloud>/video/upload/.../invite.mp4"
+                className="form-control form-control-sm nc-input-ivory"
+              />
             </div>
+            {uploadStatus ? (
+              <div className="form-text text-success" style={{ fontSize: "0.7rem" }}>
+                {uploadStatus}
+              </div>
+            ) : (
+              <div className="form-text" style={{ fontSize: "0.7rem" }}>
+                Uploads go straight to Cloudinary (images ≤10 MB, videos ≤100 MB).
+                Only URLs &amp; card details are saved in MongoDB Atlas.
+              </div>
+            )}
           </div>
 
           <div className="row g-2 mb-3">
@@ -5201,6 +5377,8 @@ function mapTemplateToApiPayload(template) {
     accentColor: template.accentColor || "#C5A059",
     sealColor: template.sealColor || "#8B2635",
     videoSrc: template.videoSrc || "",
+    designerName: template.designerName || template.designer || "",
+    cloudinaryPublicId: template.cloudinaryPublicId || "",
   };
 }
 
@@ -5288,8 +5466,12 @@ function getTemplateColorGroup(template) {
 
 function getTemplateDesigner(template) {
   return (
-    String(template?.designer || template?.studioName || "").trim() ||
-    "Noel & Co."
+    String(
+      template?.designerName ||
+        template?.designer ||
+        template?.studioName ||
+        "",
+    ).trim() || "Noel & Co."
   );
 }
 
@@ -5517,7 +5699,7 @@ function CategoryTemplatesPage({
   );
 
   const availableDesigners = Array.from(
-    new Set(categoryTemplates.map(getTemplateDesigner)),
+    new Set(["Noel & Co.", ...categoryTemplates.map(getTemplateDesigner)]),
   );
 
   const visibleTemplates = categoryTemplates
@@ -6245,6 +6427,12 @@ function CategoryTemplatesPage({
                         }}
                         onQuickDownloadClick={handleQuickDownloadFromGrid}
                         onDeleteCustomCard={handleDeleteCustomCard}
+                        onFilterByDesigner={(name) => {
+                          setDesignerFilter((prev) =>
+                            prev === name ? "" : name,
+                          );
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
                       />
                     </div>
                   );
@@ -6280,6 +6468,7 @@ function CategoryTemplatesPage({
       <AddAssetTemplateModal
         isOpen={addModalOpen}
         defaultCategory={category}
+        user={activeUser}
         onClose={() => setAddModalOpen(false)}
         onSaveDesign={handleAddStaticDesign}
       />

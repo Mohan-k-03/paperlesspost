@@ -242,6 +242,19 @@ export function reportDesign(slotId, reason) {
   });
 }
 
+/* --- Cloudinary Direct Media Upload Signature --- */
+export function fetchCloudinaryStatus(signal) {
+  return request("/api/media/cloudinary/status", { signal });
+}
+
+export function requestCloudinarySignature({ category = "general", resourceType = "image" } = {}) {
+  return request("/api/media/cloudinary/signature", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, resourceType }),
+  });
+}
+
 /* --- Purchases --- */
 export function fetchUserPurchases(email, signal) {
   const query = email ? `?email=${encodeURIComponent(email)}` : "";

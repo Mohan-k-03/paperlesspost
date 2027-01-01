@@ -604,7 +604,7 @@ export async function exportCompositeAssetToVideo({
     const cornerRadius = isVertical ? 22 : 0;
 
     // Gentle whole-card scale instead of cropping artwork/text at the edges
-    const cardScale = isVertical ? 1 + Math.min(0.02, zoomAmount * 0.35) : 1;
+    const cardScale = isVertical ? 1 + Math.min(0.02, zoomAmount * 0.10) : 1;
     const centerX = cx + cw / 2;
     const centerY = cy + ch / 2;
 

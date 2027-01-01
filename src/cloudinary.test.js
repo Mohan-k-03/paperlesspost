@@ -4,6 +4,7 @@ import {
   getCloudinaryDownloadUrl,
   getCloudinaryVideoThumbnail,
   isCloudinaryVideoUrl,
+  parseTagInput,
 } from "./cloudinary.js";
 
 const SAMPLE_VIDEO =
@@ -34,4 +35,12 @@ test("getCloudinaryDownloadUrl adds fl_attachment once", () => {
     "https://res.cloudinary.com/demo/video/upload/fl_attachment/v1700000000/noel-invite.mp4",
   );
   assert.equal(getCloudinaryDownloadUrl(dl), dl);
+});
+
+test("parseTagInput deduplicates, trims, and limits tags", () => {
+  assert.deepEqual(
+    parseTagInput(" Classic Wedding, Photo Cameo, classic wedding, , Gold Foil "),
+    ["Classic Wedding", "Photo Cameo", "Gold Foil"],
+  );
+  assert.equal(parseTagInput("a,b,c,d,e,f,g,h,i,j", { maxTags: 4 }).length, 4);
 });
